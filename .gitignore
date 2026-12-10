@@ -50,3 +50,8 @@ dist/
 htmlcov/
 .mypy_cache/
 .ruff_cache/
+
+# --- Herramientas de asistente de IA y notas locales
+.claude/
+CLAUDE-SECURITY-*/
+sonar-contexto.txt

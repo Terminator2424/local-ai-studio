@@ -27,10 +27,10 @@ _NUMBERED = re.compile(r"^\s*(?:\d+[.)]|[a-z][.)])\s+\S")
 _HEADING_NUM = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+([A-ZÁÉÍÓÚÑ¿¡].{1,80})$")
 _HEADING_KW = re.compile(r"^(?:Ejercicio|Problema|Pregunta|Parte|Cap[ií]tulo|Secci[oó]n|Ejemplo|Taller|Exercise|Problem|Part|Chapter"
                          r"|Section|Example)\s+[\dIVXivx]+\b.{0,90}$")
-_NOISE = re.compile(r"^\s*(?:[_\-–—=.·•\s]{3,}|p[áa]g(?:ina)?\.?\s*\d+(?:\s*(?:de|/)\s*\d+)?)\s*$", re.I)
+_NOISE = re.compile(r"^(?:[_\-–—=.·•\s]{3,}|\s*+p[áa]g(?:ina)?\.?\s*+\d++(?:\s*+(?:de|/)\s*+\d++)?+\s*+)$", re.I)
 _JS = re.compile(r"\b(?:function|let|const|var|console|===|!==|=>)\b|===|!==|=>")
-_PY = re.compile(r"^\s*(?:def\s+\w+\(|import\s+\w|from\s+\w+\s+import|elif\b|print\()|:\s*$", re.M)
-_FORMULA_NOISE = re.compile(r"^\s*(?:[A-Za-z]{1,3}|Z{1,3}(?:\s+[-\d]+)*|[-+\d.,()=≈≤≥×·/∑∫\s\[\]|]+)\s*$")
+_PY = re.compile(r"(?:^[^\S\n]*+(?:def\s+\w+\(|import\s+\w|from\s+\w+\s+import|elif\b|print\())|(?::[^\S\n]*+$)", re.M)
+_FORMULA_NOISE = re.compile(r"^(?:[-+\d.,()=≈≤≥×·/∑∫\s\[\]|]++|\s*+(?:[A-Za-z]{1,3}|Z{1,3}(?:\s++[-\d]++)*+)\s*+)$")
 
 
 def _words4(line: str) -> int:
@@ -226,7 +226,7 @@ def _legacy_page_text(raw_text: str, vis: str, eqs: list, flags: list | None = N
                     return txt                      # ítem de lista numerada, no un título
                 words = {w.lower() for w in re.findall(r"[A-Za-záéíóúñÁÉÍÓÚÑ]{4,}", m.group(2))}
                 return m.group(0) if not words or len(words & rw) / len(words) >= 0.6 else m.group(2)
-            text = re.sub(r"^(#{1,6}\s+)(.+)$", fix_head, vis, flags=re.M)
+            text = re.sub(r"^(#{1,6}[^\S\n]++)(\S.*)$", fix_head, vis, flags=re.M)
             for (_, eq), fl in zip(eqs, flags, strict=False):        # marca ⚠ junto a las fórmulas dudosas
                 if fl and not fl.get("ok", True):
                     pat = r"\s*".join(re.escape(t) for t in eq.split())
@@ -311,7 +311,7 @@ def _page_with_geo(raw_text: str, vis: str, eqs: list, flags: list, done: list) 
     if vis and eqs and _vis_accepted(raw_text, vis):
         # La transcripción de la visión es fiable: sus fórmulas se cambian por las reconstruidas en el mismo sitio
         text = _legacy_page_text(raw_text, vis, eqs, flags)
-        text = re.sub(r"\$\$[ \t]*\n[ \t]*([^\n$]+?)[ \t]*\n[ \t]*\$\$", lambda m_: f"$$ {m_.group(1)} $$", text)
+        text = re.sub(r"\$\$[ \t]*+\n[ \t]*+([^\n$\s](?:[^\n$]*[^\n$\s])?)[ \t]*+\n[ \t]*+\$\$", lambda m_: f"$$ {m_.group(1)} $$", text)
         for gi, vi in pairs.items():
             text = _replace_vision_eq(text, vis_list[vi], _geo_block(done[gi], vis_list[vi]))
         return text

@@ -3,8 +3,6 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from faster_whisper import WhisperModel
-
 # --- SEGURIDAD: Validación de rutas ---
 def _is_safe_path(path: str | Path, base_dir: str | Path) -> bool:
     try:
@@ -39,6 +37,11 @@ class AudioTranscriber:
     def load_model(self):
         """Carga el modelo en memoria (solo la primera vez)."""
         if self._model is None:
+            try:
+                from faster_whisper import WhisperModel
+            except ImportError as exc:
+                raise RuntimeError(
+                    "Falta la librería faster-whisper. Instálala con: python -m pip install -r requirements.txt") from exc
             log.info(f"Cargando modelo Whisper {self.model_size} en {self.device}...")
             self._model = WhisperModel(
                 self.model_size,

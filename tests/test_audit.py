@@ -49,7 +49,9 @@ class TestClienteOllama(unittest.TestCase):
 
     def test_el_cliente_se_reutiliza_y_sigue_siendo_solo_local(self):
         cfg = {"ollama": {"host": "http://localhost:11434"}}
-        self.assertIs(ollama_client.get_client(cfg), ollama_client.get_client(cfg))
+        primero = ollama_client.get_client(cfg)
+        segundo = ollama_client.get_client(cfg)
+        self.assertIs(primero, segundo)
         with self.assertRaises(RuntimeError):
             ollama_client.get_client({"ollama": {"host": "http://evil.example:11434"}})
 

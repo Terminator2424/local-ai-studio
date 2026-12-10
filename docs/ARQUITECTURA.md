@@ -10,10 +10,11 @@ flowchart TB
         pdf_page[Resumir PDF] --- docs_page[Documentos] --- chat_page[Chat] --- study_page[Estudiar]
         gen_page[Generar imagen] --- edit_page[Editar imagen] --- settings_page[Ajustes]
     end
-    UI --> agent & chat & rag & study & images & pdf
+    UI --> agent & chat & rag & study & images & pdf & audio
     agent[agent/<br/>política · herramientas · bucle · sandbox] --> pdf
     rag[rag/<br/>índice híbrido · respuestas con citas] --> pdf
     study[study/<br/>tarjetas · verificación de pasos] --> pdf
+    audio[audio/<br/>transcripción local · faster-whisper]
     chat[chat/<br/>motor · historial · roles · render seguro]
     images[images/<br/>catálogo verificado · difusión · edición]
     pdf[pdf/<br/>extracción · fórmulas · verificación · resumidor]
@@ -35,6 +36,7 @@ otra dependencia, se discute aquí primero.
 | `agent/` | Acciones en el PC con permiso | `policy` (rutas), `tools` (8 herramientas), `loop` (bucle, permisos, auditoría), `sandbox` (Python aislado) |
 | `rag/` | Preguntar a documentos | `index` (FTS5 + embeddings, RRF), `ask` (prompt y comprobación de citas y cifras) |
 | `study/` | Material de estudio | `tasks` (prompts y validación de JSON), `check` (✓ ✗ ⚠ por igualdad) |
+| `audio/` | Transcripción local de audio y vídeo, sin depender de otros paquetes | `transcriber` (faster-whisper) |
 | `images/` | Imágenes | `models` (descarga verificada), `generate` (diffusers), `edit` (Pillow), `clipboard` |
 | `ui/` | Ventana y páginas | `app`, una página por sección, `model_picker`, `confirm_dialog`, `htmlview`, `theme` |
 

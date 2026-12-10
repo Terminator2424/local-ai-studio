@@ -80,7 +80,7 @@ def archive_previous(out: Path, new_md: str) -> Path | None:
 class _NoteBlocks:
     """Reparte las notas por tipo de apartado. Una línea ya escrita en un apartado de prosa no se repite en otro (ahorra tokens)."""
 
-    _CITE = re.compile(r"\s*\((?:p|pp|pág|págs|pags|page|pages)\.?\s*\d+(?:\s*[-–]\s*\d+)?\)", re.I)
+    _CITE = re.compile(r"\s*+\((?:p|pp|pág|págs|pags|page|pages)\.?\s*+\d++(?:\s*+[-–]\s*+\d++)?+\)", re.I)
 
     def __init__(self, sections: list[tuple[str, dict]]):
         self.sections = sections
@@ -484,7 +484,7 @@ class Summarizer:
         def rep(m):
             return m.group(0) if fold(m.group(1)) in raw_f else ""
         out = re.sub(r'["“«]([^"”»\n]{4,90})["”»]', rep, desc)
-        return re.sub(r"\s{2,}", " ", re.sub(r"\s+([.,;:])", r"\1", out)).strip()
+        return re.sub(r"\s{2,}", " ", re.sub(r"(?<!\s)\s++([.,;:])", r"\1", out)).strip()
 
     @staticmethod
     def _figure_pages(ch: Chunk, figures: dict[int, str]) -> list[int]:
@@ -850,7 +850,7 @@ class Summarizer:
             meta += f" · {len(vis_pages)} {lb['ocr_pages']}"
         summary = summary.strip()
         # Inserta la línea de metadatos tras el primer título si existe
-        m = re.match(r"(#\s+.+\n)", summary)
+        m = re.match(r"(#[^\S\n]++\S.*\n)", summary)
         body = f"{m.group(1)}\n{meta}\n\n{summary[m.end():].lstrip()}" if m else f"# {self.doc_title}\n\n{meta}\n\n{summary}"
         md = body
         if figures and self.level_key == "ultra":     # en los demás niveles los gráficos ya van en «Figuras y tablas»

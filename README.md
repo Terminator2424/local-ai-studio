@@ -89,7 +89,7 @@ código se verifican con código. Lo que no se puede comprobar sale con ⚠ y di
 python -m pip install -r requirements-dev.txt
 python -m ruff check .                                   # 0 errores
 python -m mypy local_ai_studio                           # 0 errores
-python -m unittest discover -s tests                     # 352 pruebas, sin Ollama ni GPU
+python -m unittest discover -s tests                     # 353 pruebas, sin Ollama ni GPU
 python -m bandit -r local_ai_studio app.py -ll           # 0 hallazgos
 ```
 La integración continua (GitHub Actions) ejecuta lo mismo en cada cambio. La capa de lógica tiene un 81 % de cobertura; la interfaz
@@ -111,7 +111,7 @@ local_ai_studio/
   study/   tarjetas y verificación de pasos
   images/  catálogo y descarga verificada, generación (diffusers), edición (Pillow)
   ui/      ventana principal y páginas (CustomTkinter)
-tests/                       352 pruebas
+tests/                       353 pruebas
 docs/                        capacidades, arquitectura y auditoría
 ```
 Datos de usuario (fuera de git): `config.yaml`, `resumenes/`, `imagenes/`, `conversations/`, `outputs/`, `models/`, `workspace/`, `logs/`.
@@ -124,7 +124,7 @@ imágenes. **No incluye PyTorch** (no genera imágenes) **ni el sandbox** de có
 
 ## Preguntas frecuentes
 
-**¿Tiene restricciones éticas, o hay que entrenarla? Las restricciones y el conocimiento están en los pesos de cada modelo (Llama, Qwen, Gemma, Mistral), fruto de su entrenamiento. Para tareas técnicas, médicas o legales que requieran neutralidad total, la aplicación permite seleccionar modelos alternativos (como Dolphin-Mistral) que no aplican filtros morales restrictivos. El conocimiento de los modelos acaba en su fecha de entrenamiento; por eso la app comprueba con código lo que se puede comprobar (fórmulas, cifras) en el resumen de PDFs. Para tus propios documentos, no hace falta entrenar nada. Para trabajo de seguridad legítimo hay un rol «Seguridad (defensiva)».».
+**¿Tiene restricciones éticas, o hay que entrenarla?** Las restricciones y el conocimiento están en los pesos de cada modelo (Llama, Qwen, Gemma, Mistral), fruto de su entrenamiento; la aplicación no añade filtros propios ni los quita. Cada modelo aplica su propia política de alineación, así que puedes elegir el que mejor encaje con tu tarea desde el selector del chat y consultar su licencia y condiciones de uso. El conocimiento de los modelos acaba en su fecha de entrenamiento; por eso la app comprueba con código lo que se puede comprobar (fórmulas, cifras) en el resumen de PDFs. Para tus propios documentos no hace falta entrenar nada. Para trabajo de seguridad legítimo hay un rol «Seguridad (defensiva)».
 
 **¿Puede controlar todo el PC?** No, y es deliberado: ocho herramientas cerradas, las que cambian algo piden tu permiso con la acción
 completa. Ver [docs/CAPACIDADES.md](docs/CAPACIDADES.md#4-asistente-con-herramientas-acciones-en-el-pc).

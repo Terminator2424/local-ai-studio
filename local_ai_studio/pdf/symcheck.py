@@ -231,7 +231,7 @@ def _free_vs_numeric(a, b):
 
 
 def _decimals(text: str) -> int:
-    m = re.search(r"\.(\d+)\s*[.,;]?\s*$", text.strip())
+    m = re.search(r"\.(\d++)\s*+[.,;]?+\s*+$", text.strip())
     return len(m.group(1)) if m else 0
 
 
