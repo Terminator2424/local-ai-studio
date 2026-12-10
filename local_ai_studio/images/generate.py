@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import secrets
 import logging
 import random
 import threading
@@ -65,7 +66,8 @@ class GenParams:
         return self
 
     def seeds(self) -> list[int]:
-        base = self.seed if self.seed is not None else random.randrange(2 ** 32)
+        # Usamos secrets.randbelow para generar la semilla de forma segura (Opción 2)
+        base = self.seed if self.seed is not None else secrets.randbelow(2 ** 32)
         return [(base + i) % 2 ** 32 for i in range(self.batch)]
 
 
