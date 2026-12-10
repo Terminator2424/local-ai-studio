@@ -161,7 +161,7 @@ def scrub_lines(note: str, source: str) -> tuple[str, dict]:
     return re.sub(r"\n{3,}", "\n\n", text).strip(), stats
 
 
-_LABEL_RE = re.compile(r"^\s*+(?:[-*]\s*+)?(?:#{3,4}\s++\S.*|\*\*[^*\n]++\*\*:?)\s*+$")
+_LABEL_RE = re.compile(r"^\s*+(?:[-*]\s*+)?(?:#{3,4}\s++\S[^\n]*+|\*\*[^*\n]++\*\*:?\s*+)$")
 
 
 def _drop_orphan_labels(text: str) -> str:

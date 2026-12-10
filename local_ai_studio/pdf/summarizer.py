@@ -77,10 +77,38 @@ def archive_previous(out: Path, new_md: str) -> Path | None:
     return dest
 
 
+def _tidy_spaces(text: str) -> str:
+    """Colapsa los espacios repetidos y quita el espacio antes de . , ; : con un recorrido lineal (sin regex)."""
+    out: list[str] = []
+    ws: list[str] = []
+    for ch in text:
+        if ch.isspace():
+            ws.append(ch)
+            continue
+        if ws and ch not in ".,;:":
+            out.append(" " if len(ws) > 1 else ws[0])
+        ws = []
+        out.append(ch)
+    if ws:
+        out.append(" " if len(ws) > 1 else ws[0])
+    return "".join(out).strip()
+
+
 class _NoteBlocks:
     """Reparte las notas por tipo de apartado. Una línea ya escrita en un apartado de prosa no se repite en otro (ahorra tokens)."""
 
-    _CITE = re.compile(r"\s*+\((?:p|pp|pág|págs|pags|page|pages)\.?\s*+\d++(?:\s*+[-–]\s*+\d++)?+\)", re.I)
+    _CITE = re.compile(r"\((?:p|pp|pág|págs|pags|page|pages)\.?\s*+\d++(?:\s*+[-–]\s*+\d++)?+\)", re.I)
+
+    @classmethod
+    def _strip_cites(cls, text: str) -> str:
+        """Quita las citas de página y el espacio que las precede (recorrido lineal, sin espacio inicial en la regex)."""
+        out: list[str] = []
+        pos = 0
+        for m in cls._CITE.finditer(text):
+            out.append(text[pos:m.start()].rstrip())
+            pos = m.end()
+        out.append(text[pos:])
+        return "".join(out)
 
     def __init__(self, sections: list[tuple[str, dict]]):
         self.sections = sections
@@ -93,7 +121,7 @@ class _NoteBlocks:
         seen_local: set[str] = set()
         for heading, sec in self.sections:
             body = "\n\n".join(sec[k] for k in keys if k in sec)
-            body = self._CITE.sub("", body)   # el encabezado de la sección ya indica las páginas
+            body = self._strip_cites(body)   # el encabezado de la sección ya indica las páginas
             if mode == "prose":
                 body = unique_lines(body, self.seen_global, min_len=70, prose_only=True)
             elif mode == "local":
@@ -484,7 +512,7 @@ class Summarizer:
         def rep(m):
             return m.group(0) if fold(m.group(1)) in raw_f else ""
         out = re.sub(r'["“«]([^"”»\n]{4,90})["”»]', rep, desc)
-        return re.sub(r"\s{2,}", " ", re.sub(r"(?<!\s)\s++([.,;:])", r"\1", out)).strip()
+        return _tidy_spaces(out)
 
     @staticmethod
     def _figure_pages(ch: Chunk, figures: dict[int, str]) -> list[int]:
