@@ -1,5 +1,5 @@
 ﻿# Local AI Studio: dependencias de EJECUCIÓN (Python 3.12, Windows 10/11).
-# Cubren resumir PDF, documentos, chat, estudiar y editar imágenes.
+# Cubren resumir PDF, documentos, chat, estudiar, transcribir audio y editar imágenes.
 #   Para GENERAR imágenes añade también requirements-images.txt.
 #   Para desarrollar (pruebas, estilo, seguridad) usa requirements-dev.txt.
 # Los rangos son los de las versiones probadas; docs/entorno-probado.txt tiene el listado exacto del entorno de desarrollo.
@@ -21,6 +21,9 @@ customtkinter>=5.2,<7
 tkinterdnd2>=0.4,<1          # arrastrar y soltar (opcional)
 tkinterweb>=4,<5             # visor HTML del resumen y del chat
 matplotlib>=3.9,<4           # fórmulas LaTeX como imágenes (mathtext)
+
+# --- Audio
+faster-whisper>=1.1,<2       # transcripción local de audio y vídeo (Whisper); el modelo se descarga desde Ajustes
 
 # --- Hardware
 nvidia-ml-py>=12,<14         # detección de GPU/VRAM (se importa como «pynvml»)
