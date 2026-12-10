@@ -27,7 +27,7 @@ def est_tokens(text: str) -> int:
 def parse_note(note: str) -> dict[str, str]:
     """Separa una nota en secciones canónicas {ideas, data, formulas, statements, conclusions, figures}.
     Las secciones vacías («—», «No hay…») no se incluyen."""
-    parts = re.split(r"^#{3,4}\s+(.+?)\s*$", note, flags=re.M)
+    parts = re.split(r"^#{3,4}[^\S\n]++(\S(?:.*\S)?)[^\S\n]*+$", note, flags=re.M)
     out: dict[str, str] = {}
     for i in range(1, len(parts), 2):
         label = parts[i].strip(" *").lower()

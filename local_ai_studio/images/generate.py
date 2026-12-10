@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import secrets
 import logging
-import random
 import threading
 import time
 from dataclasses import dataclass
@@ -66,7 +65,7 @@ class GenParams:
         return self
 
     def seeds(self) -> list[int]:
-        # Usamos secrets.randbelow para generar la semilla de forma segura (Opción 2)
+        # La semilla no necesita ser secreta; secrets evita además marcar un uso inseguro de random
         base = self.seed if self.seed is not None else secrets.randbelow(2 ** 32)
         return [(base + i) % 2 ** 32 for i in range(self.batch)]
 

@@ -16,7 +16,7 @@ import re
 
 from .textproc import _CITE_RE, _significant, number_tokens
 
-_DISPLAY_RE = re.compile(r"\$\$\s*(.*?)\s*\$\$|\\\[\s*(.*?)\s*\\\]", re.S)
+_DISPLAY_RE = re.compile(r"\$\$\s*+((?:\S(?:.*?\S)?)?)\s*+\$\$|\\\[\s*+((?:\S(?:.*?\S)?)?)\s*+\\\]", re.S)
 _SPAN_RE = re.compile(r"\$\$(.+?)\$\$|\\\[(.+?)\\\]|\\\((.+?)\\\)|(?<![\\$])\$([^$\n]+?)\$", re.S)
 _FILLER_RE = re.compile(
     r"\bno (?:se (?:proporciona|proporcionan|muestra|muestran|menciona|mencionan|presenta|presentan|incluye|incluyen|"
@@ -155,13 +155,13 @@ def scrub_lines(note: str, source: str) -> tuple[str, dict]:
         out.append(_NUMBERED_RE.sub(unnumber, line))
     text = "\n".join(out)
     # tablas que se quedaron sin filas de datos
-    text = re.sub(r"^[ \t]*[-*]?[ \t]*\|[^\n]*\|?[ \t]*\n[ \t]*\|[ \t:|-]+\|?[ \t]*(?:\n(?![ \t]*\|)|\Z)", "", text, flags=re.M)
+    text = re.sub(r"^[ \t]*+[-*]?[ \t]*+\|[^\n]*+\n[ \t]*+\|[ \t:|-]++(?:\n(?![ \t]*\|)|\Z)", "", text, flags=re.M)
     text = _drop_orphan_labels(text)
     text = re.sub(r"^[ \t]*(?:—|-{3,})[ \t]*$", "", text, flags=re.M)       # «—» y «---» sueltos
     return re.sub(r"\n{3,}", "\n\n", text).strip(), stats
 
 
-_LABEL_RE = re.compile(r"^\s*(?:[-*]\s*)?(?:#{3,4}\s+.+|\*\*[^*\n]+\*\*:?)\s*$")
+_LABEL_RE = re.compile(r"^\s*+(?:[-*]\s*+)?(?:#{3,4}\s++\S.*|\*\*[^*\n]++\*\*:?)\s*+$")
 
 
 def _drop_orphan_labels(text: str) -> str:

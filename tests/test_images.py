@@ -26,7 +26,7 @@ class TestEdicion(unittest.TestCase):
         im = sample()
         out = edit.apply(im, EditParams())
         self.assertEqual(out.tobytes(), im.tobytes())
-        self.assertEqual(EditParams(), EditParams())
+        self.assertEqual(EditParams(), EditParams(grayscale=False))
 
     def test_no_modifica_la_original(self):
         im = sample()

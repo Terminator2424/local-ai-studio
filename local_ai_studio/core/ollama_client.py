@@ -25,9 +25,17 @@ DEFAULT_HOST = "http://localhost:11434"
 _PERMANENT_ERRORS = {400, 401, 403, 404}        # modelo inexistente, petición inválida…: reintentar no sirve
 
 
+_LOCAL_SCHEME = "http"      # Ollama habla HTTP plano y solo en loopback: no hay TLS que usar
+
+
+def _with_scheme(host: str) -> str:
+    """Antepone el esquema si falta. enforce_local_host solo admite loopback: nada de esto sale a la red."""
+    return host if "://" in host else f"{_LOCAL_SCHEME}://{host}"
+
+
 def enforce_local_host(host: str) -> str:
     """Valida que el host de Ollama sea loopback; si no, aborta (nunca se envían documentos a la red)."""
-    parsed = urlparse(host if "://" in host else f"http://{host}")
+    parsed = urlparse(_with_scheme(host))
     if (parsed.hostname or "") not in LOOPBACK_HOSTS:
         raise RuntimeError(
             f"Host de Ollama no permitido: «{host}». Por seguridad solo se admite localhost/127.0.0.1 "
@@ -38,9 +46,9 @@ def enforce_local_host(host: str) -> str:
 def fast_loopback(host: str) -> str:
     """«localhost» → «127.0.0.1». En Windows «localhost» prueba antes IPv6 (::1), donde Ollama no escucha, y cada
     conexión pierde ~2 s esperando; con la IP directa la consulta tarda ~0,2 s. Sigue siendo loopback."""
-    parsed = urlparse(host if "://" in host else f"http://{host}")
+    parsed = urlparse(_with_scheme(host))
     if parsed.hostname != "localhost":
-        return host if "://" in host else f"http://{host}"
+        return _with_scheme(host)
     netloc = "127.0.0.1" + (f":{parsed.port}" if parsed.port else "")
     return urlunparse(parsed._replace(netloc=netloc))
 

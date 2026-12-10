@@ -10,7 +10,6 @@ import os
 import tempfile
 import wave
 from pathlib import Path
-from typing import Any
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
@@ -27,6 +26,7 @@ from ..core.errors import Cancelled
 from ..core.textutil import safe_name
 from ..audio.transcriber import AudioTranscriber
 from . import confirm_dialog
+from .confirm_slot import ConfirmSlot
 from .model_picker import ModelPicker
 from .theme import (ACCENT, BORDER, FONT, LOG_COLORS, MUTED, SURFACE, TEXT, font, ghost_button, label, option_menu,
                     primary_button, slider)
@@ -572,11 +572,11 @@ class ChatPage(ctk.CTkFrame):
             self.q.put(("error", msg))
 
     def _confirm_from_worker(self, tool: str, summary: str, tainted: bool) -> bool:
-        holder: dict[str, Any] = {"ok": False, "ev": threading.Event()}
+        holder = ConfirmSlot()
         self.q.put(("confirm", tool, summary, tainted, holder))
-        holder["ev"].wait(timeout=confirm_dialog.TIMEOUT_MS / 1000 + 20)
-        self._log(("✔ Permitida: " if holder["ok"] else "⚠ Denegada: ") + summary[:100])
-        return bool(holder["ok"])
+        holder.ev.wait(timeout=confirm_dialog.TIMEOUT_MS / 1000 + 20)
+        self._log(("✔ Permitida: " if holder.ok else "⚠ Denegada: ") + summary[:100])
+        return holder.ok
 
     def _saved_roots(self) -> list:
         out = []
@@ -691,8 +691,8 @@ class ChatPage(ctk.CTkFrame):
                       f"prompt {reply.prompt_tokens} tokens; total {wall:.1f} s")
         elif kind == "confirm":
             _, tool, summary, tainted, holder = msg
-            holder["ok"] = confirm_dialog.ask(self, tool, summary, tainted)
-            holder["ev"].set()
+            holder.ok = confirm_dialog.ask(self, tool, summary, tainted)
+            holder.ev.set()
         elif kind == "cancelled":
             self._finish((msg[1] + "\n\n_(respuesta interrumpida)_") if msg[1].strip() else "")
             self._log("⚠ Respuesta interrumpida")

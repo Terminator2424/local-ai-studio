@@ -21,7 +21,7 @@ def fix_accents(text: str) -> str:
 
 
 # ----------------------------------------------- limpieza de respuestas del LLM
-_FENCE_RE = re.compile(r"```[ \t]*(?:markdown|md|latex|tex|text)?[ \t]*\n(.*?)```", re.S | re.I)
+_FENCE_RE = re.compile(r"```[ \t]*+(?:markdown|md|latex|text|tex)?[ \t]*+\n(.*?)```", re.S | re.I)
 _META_RE = re.compile(
     r"^(este|esta|aquí|a continuación|el siguiente|the following|this|here is|here's)\b[^\n]{0,200}"
     r"(mejora|mejorad|crítica|critica|omisiones|corrig|incorpor|improv|critique|omission|revised|detalla los pasos)",
@@ -37,7 +37,7 @@ def _unwrap_fences(text: str) -> str:
     out: list[str] = []
     in_fence, unwrap = False, False
     for ln in text.splitlines():
-        m = re.match(r"^\s*```\s*([A-Za-z0-9_+#.-]*)\s*$", ln)
+        m = re.match(r"^\s*+```\s*+([A-Za-z0-9_+#.-]*+)\s*+$", ln)
         if m:
             if not in_fence:
                 in_fence, unwrap = True, m.group(1).lower() in _UNWRAP_LANGS
@@ -91,7 +91,7 @@ def audit_numbers(body: str, full_md: str, source: str) -> dict:
     src = {t for t in number_tokens(source) if _significant(t)}
     # Ignora citas de página, encabezados de parte y la línea de metadatos del resumen
     clean_body = _CITE_RE.sub("", body)
-    clean_body = re.sub(r"^#{1,4}\s*(Parte|Part)\s+\d+.*$", "", clean_body, flags=re.M)
+    clean_body = re.sub(r"^#{1,4}[^\S\n]*+(Parte|Part)[^\S\n]++\d++.*$", "", clean_body, flags=re.M)
     clean_body = "\n".join(ln for ln in clean_body.splitlines() if not ln.lstrip().startswith(">"))
     in_summary = {t for t in number_tokens(clean_body) if _significant(t)}
     in_full = {t for t in number_tokens(_CITE_RE.sub("", full_md)) if _significant(t)}
@@ -159,7 +159,7 @@ _EMPTY_RE = re.compile(
 
 def section_text(note: str, names: tuple[str, ...]) -> str:
     """Devuelve el contenido de las secciones cuyo título empieza por alguno de 'names' (para el resumen ejecutivo)."""
-    parts = re.split(r"^#{3,4}\s+(.+?)\s*$", note, flags=re.M)
+    parts = re.split(r"^#{3,4}[^\S\n]++(\S(?:.*\S)?)[^\S\n]*+$", note, flags=re.M)
     out = []
     for i in range(1, len(parts), 2):
         if parts[i].strip(" *").lower().startswith(tuple(n.lower() for n in names)):
@@ -173,8 +173,8 @@ def section_text(note: str, names: tuple[str, ...]) -> str:
 # ------------------------------------------------------ compactación (tokens)
 def compact_latex(md: str) -> str:
     """Reduce tokens sin cambiar el significado: quita adornos LaTeX, unifica delimitadores y compacta tablas."""
-    md = re.sub(r"\\\(\s*(.+?)\s*\\\)", lambda m: f"${m.group(1)}$", md, flags=re.S)
-    md = re.sub(r"\\\[\s*(.+?)\s*\\\]", lambda m: f"$$ {m.group(1)} $$", md, flags=re.S)
+    md = re.sub(r"\\\(\s*+(\S(?:.*?\S)?)\s*+\\\)", lambda m: f"${m.group(1)}$", md, flags=re.S)
+    md = re.sub(r"\\\[\s*+(\S(?:.*?\S)?)\s*+\\\]", lambda m: f"$$ {m.group(1)} $$", md, flags=re.S)
     md = re.sub(r"\\(?:left|right|displaystyle)(?![A-Za-z])\s?", "", md)
     md = re.sub(r"\\[,;!:]", "", md)
     md = re.sub(r"\\q?quad", " ", md)

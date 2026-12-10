@@ -82,13 +82,13 @@ def apply(img: Image.Image, p: EditParams) -> Image.Image:
         out = ImageOps.grayscale(out).convert("RGB")
     if p.sepia > 0:
         out = _sepia(out, p.sepia)
-        
+
     if not math.isclose(p.saturation, 1.0, abs_tol=1e-5):
         out = ImageEnhance.Color(out).enhance(p.saturation)
-        
+
     if not math.isclose(p.brightness, 1.0, abs_tol=1e-5):
         out = ImageEnhance.Brightness(out).enhance(p.brightness)
-        
+
     if not math.isclose(p.contrast, 1.0, abs_tol=1e-5):
         out = ImageEnhance.Contrast(out).enhance(p.contrast)
     if p.blur > 0:

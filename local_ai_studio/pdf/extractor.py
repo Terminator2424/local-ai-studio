@@ -22,7 +22,7 @@ from .verify import compare_readings, diff_lines, operator_audit
 
 log = logging.getLogger(__name__)
 
-_PAGENUM_RE = re.compile(r"^\s*(p[áa]g(ina)?\.?|page)?\s*\d+(\s*(de|of|/)\s*\d+)?\s*$", re.I)
+_PAGENUM_RE = re.compile(r"^\s*+(p[áa]g(ina)?\.?|page)?\s*+\d++(\s*+(de|of|/)\s*+\d++)?+\s*+$", re.I)
 _MATH_CHARS = set("∫∑∏≈≤≥≠±√∞∂∈→−×÷∇∮")
 _ORPHAN_RE = re.compile(r"^(Z{1,3}|[0-9]{1,2}|[A-Za-z]{1,2})$")
 
@@ -94,7 +94,7 @@ def _clean(text: str) -> str:
 
 
 def _clean_vision(text: str) -> str:
-    text = re.sub(r"^```[a-z]*\n|\n```$", "", text.strip())
+    text = re.sub(r"(?:^```[a-z]*\n)|(?:\n```$)", "", text.strip())
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 

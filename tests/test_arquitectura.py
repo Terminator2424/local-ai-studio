@@ -14,10 +14,11 @@ PERMITIDO = {
     "pdf": {"core"},
     "chat": {"core"},
     "images": {"core"},
+    "audio": set(),
     "agent": {"core", "pdf"},
     "rag": {"core", "pdf"},
     "study": {"core", "pdf"},
-    "ui": {"core", "pdf", "chat", "images", "agent", "rag", "study"},
+    "ui": {"core", "pdf", "chat", "images", "audio", "agent", "rag", "study"},
 }
 
 
@@ -68,7 +69,7 @@ class TestCapas(unittest.TestCase):
     def test_cada_paquete_declarado_existe(self):
         for name in PERMITIDO:
             self.assertTrue((PKG / name).is_dir(), name)
-        carpetas = {p.name for p in PKG.iterdir() if p.is_dir() and p.name != "__pycache__"}
+        carpetas = {p.name for p in PKG.iterdir() if p.is_dir() and p.name != "__pycache__" and not p.name.startswith(".")}
         self.assertEqual(carpetas, set(PERMITIDO), "un paquete nuevo debe añadirse a PERMITIDO (y a docs/ARQUITECTURA.md)")
 
 

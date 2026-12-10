@@ -82,7 +82,7 @@ class TestInterfaz(unittest.TestCase):
             real = [ln for ln in r.stderr.splitlines() if "invalid command name" not in ln and "while executing" not in ln
                     and 'after" script' not in ln and not ln.startswith('"') and ln.strip()]
             self.assertEqual(r.returncode, 0, f"stdout:\n{r.stdout}\nstderr:\n" + "\n".join(real))
-            self.assertIn("OK 7", r.stdout)
+            self.assertIn("OK 8", r.stdout)
             self.assertEqual([ln for ln in real if "Traceback" in ln or "Error" in ln], [], "\n".join(real))
             # los datos de la prueba quedaron en la carpeta temporal, no en el proyecto
             self.assertTrue((Path(home) / "logs" / "app.log").exists() or (Path(home) / "resumenes").exists())
