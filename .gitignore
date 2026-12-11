@@ -44,6 +44,7 @@ PROMPT_SIGUIENTE_SESION.md
 build/
 dist/
 *.spec
+installer/Output/
 
 # --- Artefactos de calidad
 .coverage

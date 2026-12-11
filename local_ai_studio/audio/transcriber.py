@@ -1,4 +1,5 @@
 import logging
+import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,6 +41,9 @@ class AudioTranscriber:
             try:
                 from faster_whisper import WhisperModel
             except ImportError as exc:
+                if getattr(sys, "frozen", False):
+                    raise RuntimeError(
+                        "La transcripción de audio no viene en el instalador. Usa la instalación completa (instalar.bat y run.bat).") from exc
                 raise RuntimeError(
                     "Falta la librería faster-whisper. Instálala con: python -m pip install -r requirements.txt") from exc
             log.info(f"Cargando modelo Whisper {self.model_size} en {self.device}...")
