@@ -52,7 +52,8 @@ class ChatPage(ctk.CTkFrame):
         self.engine = ChatEngine(self.cfg)
 
         # --- INICIALIZACIÓN DE AUDIO (FASE 2) ---
-        project_root = Path(__file__).resolve().parent.parent.parent
+        from ..core.paths import BASE_DIR
+        project_root = BASE_DIR
         model_path = project_root / "models" / "faster-whisper-small"
         self.transcriber = AudioTranscriber(model_size=str(model_path), device=default_device())
         self.tts_engine = pyttsx3.init()
@@ -774,7 +775,7 @@ class ChatPage(ctk.CTkFrame):
             self.mic_btn.configure(text="🎙️ Grabar", fg_color="transparent")
             messagebox.showerror("Error de micrófono", f"No se pudo acceder al micrófono.\nAsegúrate de que no esté en uso por otra app.\n\n{e}")
 
-    def _audio_callback(self, indata, frames, time, status):
+    def _audio_callback(self, indata, _frames, time, status):
         if status:
             log.warning(f"Audio status: {status}")
         self._audio_frames.append(indata.copy())

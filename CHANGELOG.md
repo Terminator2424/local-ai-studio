@@ -15,6 +15,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Las 34 advertencias de SonarCloud: regex sin coste cuadrático, validación del host local de Ollama, aserciones triviales en las pruebas y confirmación del agente con un objeto dedicado (`ConfirmSlot`).
 - `faster-whisper` se importa al usarse: sin él, el resto de la aplicación abre con normalidad.
 - La transcripción de audio usa la GPU solo si existe, guarda sus datos en la carpeta de la aplicación y, si falta el modelo de Whisper, explica cómo descargarlo.
+- Página de Audio rehecha: tema claro y oscuro, barra de progreso, botón Cancelar, aviso con el comando de descarga si falta el modelo, protocolo de trabajos de la GPU y archivos de cualquier carpeta; libera la memoria de vídeo al terminar.
 
 ### Cambiado
 - README: respuesta neutra sobre restricciones y modelos, y sección de instalador.
