@@ -22,6 +22,15 @@ def _validate_audio_path(path: str | Path) -> Path:
 
 log = logging.getLogger(__name__)
 
+
+def default_device() -> str:
+    """«cuda» si CTranslate2 ve una GPU NVIDIA; si no (o si la librería no está), «cpu»."""
+    try:
+        import ctranslate2
+        return "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
+    except Exception:
+        return "cpu"
+
 @dataclass
 class TranscribeResult:
     text: str
@@ -46,6 +55,11 @@ class AudioTranscriber:
                         "La transcripción de audio no viene en el instalador. Usa la instalación completa (instalar.bat y run.bat).") from exc
                 raise RuntimeError(
                     "Falta la librería faster-whisper. Instálala con: python -m pip install -r requirements.txt") from exc
+            ruta = Path(self.model_size)
+            if ruta.is_absolute() and not ruta.is_dir():
+                raise RuntimeError(
+                    "Falta el modelo de Whisper. Descárgalo una vez con este comando, desde la carpeta del proyecto:\n"
+                    f'venv\\Scripts\\hf download Systran/faster-whisper-small --local-dir "{ruta}"')
             log.info(f"Cargando modelo Whisper {self.model_size} en {self.device}...")
             self._model = WhisperModel(
                 self.model_size,

@@ -30,7 +30,7 @@ otra dependencia, se discute aquí primero.
 
 | Paquete | Responsabilidad | Piezas principales |
 |---|---|---|
-| `core/` | Base común, sin conocer al resto | `paths` (rutas y `LOCAL_AI_STUDIO_HOME`), `config` (YAML con valores por defecto), `ollama_client` (loopback, cliente compartido, reintentos), `netguard` (barrera de red), `model_manager` (VRAM), `hardware_detector`, `storage` (uso de disco y poda), `cache`, `mdview` + `latex_text` (Markdown y LaTeX seguros), `docx_export`, `pdf_export`, `textutil`, `logsetup`, `errors` |
+| `core/` | Base común, sin conocer al resto | `paths` (rutas y `LOCAL_AI_STUDIO_HOME`), `config` (YAML con valores por defecto), `ollama_client` (loopback, cliente compartido, reintentos), `netguard` (barrera de red), `model_manager` (VRAM), `hardware_detector`, `storage` (uso de disco y poda), `cache`, `mdview` + `latex_text` (Markdown y LaTeX seguros), `docx_export`, `pdf_export`, `textutil`, `logsetup`, `errors`, `model_catalog` (paquetes de modelos y espacio en disco) |
 | `pdf/` | De PDF a Markdown fiel y verificado | `extractor` (texto, pdfplumber, visión), `layout` (tablas y columnas), `mathgeom` (fórmulas desde glifos), `symcheck` (sympy), `verify` (cifras, cadenas, código), `cleaner`, `chunking`, `scrub`, `summarizer` (orquestador), `vision`, `mathocr` (opcional) |
 | `chat/` | Conversación | `engine` (streaming, modelos, descargas con lista cerrada), `store` (SQLite + preferencias), `roles`, `render` (HTML seguro) |
 | `agent/` | Acciones en el PC con permiso | `policy` (rutas), `tools` (8 herramientas), `loop` (bucle, permisos, auditoría), `sandbox` (Python aislado) |

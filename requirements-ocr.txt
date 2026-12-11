@@ -1,0 +1,2 @@
+# OCR de fórmulas (opcional). Necesita PyTorch: sigue antes los pasos de requirements-images.txt.
+pix2tex>=0.1.4,<0.2

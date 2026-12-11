@@ -4,7 +4,8 @@ from tkinter import filedialog
 from pathlib import Path
 from datetime import datetime
 
-from ..audio.transcriber import AudioTranscriber
+from ..audio.transcriber import AudioTranscriber, default_device
+from ..core.paths import BASE_DIR
 from ..chat.engine import ChatEngine, Params
 
 class AudioPage(ctk.CTkFrame):
@@ -13,12 +14,12 @@ class AudioPage(ctk.CTkFrame):
         self.app = app
 
         # Rutas base
-        self.project_root = Path(__file__).resolve().parent.parent.parent
+        self.project_root = BASE_DIR
         model_path = self.project_root / "models" / "faster-whisper-small"
         self.saves_dir = self.project_root / "transcripciones"
         self.saves_dir.mkdir(exist_ok=True)
 
-        self.transcriber = AudioTranscriber(model_size=str(model_path), device="cuda")
+        self.transcriber = AudioTranscriber(model_size=str(model_path), device=default_device())
         self.engine = ChatEngine(self.app.cfg) # Motor de Ollama para resumir
 
         self._cancel_event = threading.Event()

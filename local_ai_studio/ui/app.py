@@ -141,7 +141,9 @@ class StudioApp(_Base):
         if not missing:
             return
         text = "\n\n".join(f"• {s.title}: {s.detail}\n   {s.fix}" for s in missing)
-        messagebox.showinfo("Faltan cosas para empezar", f"{text}\n\nTe lo dejo explicado en Ajustes → Primeros pasos.")
+        if messagebox.askyesno("Faltan cosas para empezar", f"{text}\n\n¿Quieres abrir el gestor de modelos para descargarlos ahora?"):
+            from .model_manager import open_manager
+            open_manager(self, self.cfg)
         self.show("settings")
 
     def job_busy(self) -> bool:

@@ -7,10 +7,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ### Añadido
 - **Instalador para Windows** (`LocalAIStudio-Setup-1.1.0.exe`, Inno Setup) con asistente en español e inglés, portada, accesos directos y desinstalador; se genera con `installer/build_installer.ps1`.
 - **Transcribir Audio** (faster-whisper), registrado en las dependencias y en la arquitectura.
+- **Gestor de modelos**: ventana para descargar los modelos de Ollama por paquetes (mínimo, recomendado, completo) o uno a uno, con tamaños, espacio libre, progreso y cancelación.
+- Botón «Gestor de modelos…» en Ajustes → Primeros pasos, y el aviso de primer arranque ofrece abrirlo.
+- `pyttsx3` y `sounddevice` declarados en `requirements.txt`; `requirements-ocr.txt` para pix2tex (opcional).
 
 ### Corregido
 - Las 34 advertencias de SonarCloud: regex sin coste cuadrático, validación del host local de Ollama, aserciones triviales en las pruebas y confirmación del agente con un objeto dedicado (`ConfirmSlot`).
 - `faster-whisper` se importa al usarse: sin él, el resto de la aplicación abre con normalidad.
+- La transcripción de audio usa la GPU solo si existe, guarda sus datos en la carpeta de la aplicación y, si falta el modelo de Whisper, explica cómo descargarlo.
 
 ### Cambiado
 - README: respuesta neutra sobre restricciones y modelos, y sección de instalador.
