@@ -84,6 +84,9 @@ class SettingsPage(ctk.CTkFrame):
         self.setup_card = self._card("Primeros pasos")
         self.setup_lbl = label(self.setup_card, "Comprobando…", 13, justify="left", anchor="w", wraplength=900)
         self.setup_lbl.pack(anchor="w", padx=16, pady=(0, 12), fill="x")
+        from .theme import primary_button
+        primary_button(self.setup_card, "Gestor de modelos…", self._open_models, width=190, height=34).pack(
+            anchor="w", padx=16, pady=(0, 12))
 
         self.hw_card = self._card("GPU y memoria")
         self.hw_lbl = label(self.hw_card, "Leyendo el hardware…", 13, justify="left", anchor="w", wraplength=900)
@@ -282,6 +285,11 @@ class SettingsPage(ctk.CTkFrame):
             self.q.put(("pull_done", name))
         except Exception as exc:
             self.q.put(("pull_error", f"{type(exc).__name__}: {exc}"))
+
+    def _open_models(self):
+        """Abre el gestor de modelos de Ollama; al cerrarlo se actualiza el diagnóstico."""
+        from .model_manager import open_manager
+        open_manager(self.app, self.app.cfg, on_close=self.refresh)
 
     def _verify(self, m):
         def work():

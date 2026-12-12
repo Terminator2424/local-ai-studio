@@ -14,7 +14,7 @@ PERMITIDO = {
     "pdf": {"core"},
     "chat": {"core"},
     "images": {"core"},
-    "audio": set(),
+    "audio": {"core"},
     "agent": {"core", "pdf"},
     "rag": {"core", "pdf"},
     "study": {"core", "pdf"},

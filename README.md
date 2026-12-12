@@ -33,6 +33,15 @@ modo oscuro opcional, acento rojo.
 
 El inventario completo, con límites, está en **[docs/CAPACIDADES.md](docs/CAPACIDADES.md)**.
 
+## Instalador para Windows
+
+Descarga **LocalAIStudio-Setup-1.1.0.exe** desde [Releases](https://github.com/Terminator2424/local-ai-studio/releases/latest) y sigue el asistente (no pide permisos de administrador). Antes necesitas [Ollama](https://ollama.com/download) para el chat, los documentos y los resúmenes.
+
+- **Incluye:** Resumir PDF, Documentos, Chat, Estudiar y Editar imagen.
+- **No incluye** la generación de imágenes ni la transcripción de audio (necesitan PyTorch y faster-whisper): para eso usa la instalación de abajo.
+- Windows SmartScreen puede avisar de «editor desconocido» porque el instalador no está firmado digitalmente. Pulsa «Más información» y «Ejecutar de todas formas»; el código es abierto y el instalador se genera con `installer/build_installer.ps1`.
+- Tus datos (resúmenes, conversaciones, configuración) no se borran al actualizar ni al desinstalar.
+
 ## Inicio rápido (Windows 10/11)
 
 1. Instala [Ollama](https://ollama.com) y [Python 3.12](https://www.python.org).

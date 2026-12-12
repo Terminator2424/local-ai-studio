@@ -40,6 +40,7 @@ assert "Activa" in app.pages["settings"].net_lbl.cget("text"), app.pages["settin
 from tkinter import messagebox
 avisos = []
 messagebox.showinfo = lambda title, msg, **k: avisos.append((title, msg))
+messagebox.askyesno = lambda title, msg, **k: (avisos.append((title, msg)), False)[1]
 assert app.manager.begin_job("Resumir PDF") is None
 assert app.begin_job("Generar imagen") is False and "Resumir PDF" in avisos[-1][1], avisos
 chat.input.delete("1.0", "end"); chat.input.insert("1.0", "hola")
@@ -61,6 +62,19 @@ original = app_module.check_setup
 app_module.check_setup = lambda cfg, **k: [Step("Modelo de chat", False, "ninguno instalado", "En una terminal: ollama pull llama3.1:8b", True)]
 avisos.clear(); app._first_run_check()
 assert avisos and "ollama pull llama3.1:8b" in avisos[-1][1] and app.active == "settings", (avisos, app.active)
+# si el usuario acepta, se abre el gestor de modelos; y la ventana real se construye con sus 7 modelos
+import local_ai_studio.ui.model_manager as mm_module
+abiertos = []
+real_open = mm_module.open_manager
+mm_module.open_manager = lambda master, cfg, *a, **k: abiertos.append(cfg)
+messagebox.askyesno = lambda title, msg, **k: True
+app.show("pdf"); app._first_run_check()
+assert abiertos and app.active == "settings", (abiertos, app.active)
+mm_module.open_manager = real_open
+messagebox.askyesno = lambda title, msg, **k: (avisos.append((title, msg)), False)[1]
+gestor = mm_module.ModelManager(app, app.cfg); app.update()
+assert len(gestor.rows) == 10, len(gestor.rows)
+gestor._close(); app.update()
 app_module.check_setup = lambda cfg, **k: [Step("Ollama", True, "responde", essential=True)]
 avisos.clear(); app.show("pdf"); app._first_run_check()
 assert not avisos and app.active == "pdf", "sin carencias no debe molestar"

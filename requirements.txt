@@ -23,7 +23,9 @@ tkinterweb>=4,<5             # visor HTML del resumen y del chat
 matplotlib>=3.9,<4           # fórmulas LaTeX como imágenes (mathtext)
 
 # --- Audio
-faster-whisper>=1.1,<2       # transcripción local de audio y vídeo (Whisper); el modelo se descarga desde Ajustes
+faster-whisper>=1.1,<2       # transcripción local de audio y vídeo (Whisper); el modelo se baja una vez con «hf download»
+pyttsx3>=2.90,<3             # voz de Windows en el Chat
+sounddevice>=0.5,<1          # micrófono en el Chat
 
 # --- Hardware
 nvidia-ml-py>=12,<14         # detección de GPU/VRAM (se importa como «pynvml»)
