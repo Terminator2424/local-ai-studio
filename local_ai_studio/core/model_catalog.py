@@ -43,7 +43,7 @@ PRESET_LABELS = {"minimo": "Mínimo", "recomendado": "Recomendado", "completo": 
 PRESET_INFO = {
     "minimo": "Chat y preguntas a tus documentos. Lo justo para empezar.",
     "recomendado": "Lo anterior, más resúmenes de PDF con fórmulas y ver imágenes. Pensado para una GPU de 8 GB.",
-    "completo": "Todos los modelos, incluidos los alternativos y el de programación.",
+    "completo": "Todos los modelos, incluidos los alternativos y el de programación y, en la instalación completa, Stable Diffusion y Whisper.",
     "custom": "Marca los modelos que quieras.",
 }
 
@@ -105,3 +105,26 @@ def space_check(need_gb: float, free: float) -> tuple[bool, float]:
         return True, 0.0          # nada que descargar: no hace falta espacio
     missing = need_gb + SPACE_MARGIN_GB - free
     return missing <= 0, max(0.0, round(missing, 1))
+
+
+def dir_size(path: Path | str) -> int:
+    """Bytes de todos los archivos bajo una carpeta (incluidas las descargas a medias); 0 si no existe."""
+    total = 0
+    stack = [str(path)]
+    while stack:
+        current = stack.pop()
+        try:
+            with os.scandir(current) as entries:
+                for entry in entries:
+                    if entry.is_dir(follow_symlinks=False):
+                        stack.append(entry.path)
+                    elif entry.is_file(follow_symlinks=False):
+                        total += entry.stat(follow_symlinks=False).st_size
+        except OSError:
+            continue
+    return total
+
+
+def same_drive(a: Path | str, b: Path | str) -> bool:
+    """¿Las dos rutas están en la misma unidad de disco?"""
+    return Path(a).resolve().anchor.lower() == Path(b).resolve().anchor.lower()

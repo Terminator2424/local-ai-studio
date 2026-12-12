@@ -1,6 +1,8 @@
 """Gestor de modelos: elegir un paquete (mínimo, recomendado, completo) o modelo a modelo, ver cuánto ocupa y descargarlos.
 
-Las descargas las hace Ollama (la barrera de red de la aplicación sigue admitiendo solo localhost).
+Modelos de Ollama (chat, resúmenes, visión, búsqueda) y, en la instalación completa, Stable Diffusion y Whisper.
+Las descargas de Ollama las hace Ollama; las de imágenes y audio pasan por la barrera de red (solo con tu confirmación)
+y se verifican con SHA-256.
 """
 from __future__ import annotations
 
@@ -10,23 +12,50 @@ import queue
 import threading
 import time
 import tkinter as tk
+from dataclasses import dataclass
 from tkinter import messagebox
 from typing import Any
 
 import customtkinter as ctk
 
+from ..audio import models as audio_models
 from ..core import model_catalog as mc
 from ..core.ollama_client import get_client
+from ..core.paths import FROZEN
+from ..images import models as image_models
 from .theme import ACCENT, BORDER, ERR, MUTED, SURFACE, TEXT
 
 log = logging.getLogger(__name__)
 
 RED = ERR
 SEGMENTS = {**{label: key for key, label in mc.PRESET_LABELS.items()}, "Elegir": None}
+EXTRAS_HEADING = "Imágenes y audio"
 
 
 class _Stop(Exception):
     """El usuario canceló la descarga."""
+
+
+@dataclass(frozen=True)
+class Item:
+    key: str
+    title: str
+    purpose: str
+    size_gb: float
+    group: str                 # «ollama», «image» o «audio»
+    tier: str
+    ref: Any = None            # CatalogModel, ImageModel o AudioModel
+
+
+def build_items() -> list[Item]:
+    """Modelos que el gestor ofrece; imágenes y audio solo en la instalación completa (el .exe no lleva PyTorch ni Whisper)."""
+    items = [Item(m.name, m.title, m.purpose, m.size_gb, "ollama", m.tier, m) for m in mc.CATALOG]
+    if not FROZEN:
+        for m in image_models.CATALOG.values():
+            items.append(Item(f"image:{m.key}", m.title, m.note, m.size_mb / 1000, "image", "completo", m))
+        w = audio_models.WHISPER
+        items.append(Item(f"audio:{w.key}", w.title, "Transcribir audio y vídeo a texto", w.size_mb / 1000, "audio", "completo", w))
+    return items
 
 
 def _plural(n: int) -> str:
@@ -40,14 +69,15 @@ def _name_of(entry: Any) -> str | None:
 
 
 class ModelManager(ctk.CTkToplevel):
-    def __init__(self, master, cfg: dict, on_close=None):
+    def __init__(self, master, cfg: dict, on_close=None, preselect: tuple[str, ...] = ()):
         super().__init__(master)
         self.cfg = cfg
         self.on_close = on_close
         self.title("Modelos de IA")
-        self.geometry("740x740")
-        self.minsize(660, 600)
+        self.geometry("740x780")
+        self.minsize(660, 620)
         self.transient(master)
+        self.items = build_items()
         self.q: queue.Queue = queue.Queue()
         self.cancel = threading.Event()
         self.installed: set[str] = set()
@@ -58,6 +88,8 @@ class ModelManager(ctk.CTkToplevel):
         self._poll_id: str | None = None
         self._build()
         self._apply_preset("recomendado")
+        if preselect:
+            self._preselect(preselect)
         self.protocol("WM_DELETE_WINDOW", self._close)
         self._poll()
         self._load_installed()
@@ -83,8 +115,17 @@ class ModelManager(ctk.CTkToplevel):
         for tier in mc.TIERS:
             ctk.CTkLabel(self.scroll, text=mc.TIER_HEADINGS[tier], font=bold, text_color=MUTED,
                          anchor="w").pack(fill="x", padx=8, pady=(10, 2))
-            for m in mc.models_in_tier(tier):
-                self._add_row(m, bold)
+            for item in (i for i in self.items if i.group == "ollama" and i.tier == tier):
+                self._add_row(item, bold)
+        ctk.CTkLabel(self.scroll, text=EXTRAS_HEADING, font=bold, text_color=MUTED, anchor="w").pack(fill="x", padx=8, pady=(14, 2))
+        extras = [i for i in self.items if i.group != "ollama"]
+        if extras:
+            for item in extras:
+                self._add_row(item, bold)
+        else:
+            ctk.CTkLabel(self.scroll, text="Stable Diffusion (imágenes) y Whisper (audio) solo están en la instalación completa "
+                                           "(instalar.bat y run.bat).", font=small, text_color=MUTED, anchor="w",
+                         justify="left", wraplength=640).pack(fill="x", padx=10, pady=4)
 
         self.summary = ctk.CTkLabel(self, text="", font=bold, text_color=TEXT, anchor="w", justify="left", wraplength=680)
         self.summary.pack(fill="x", padx=24, pady=(6, 4))
@@ -99,7 +140,7 @@ class ModelManager(ctk.CTkToplevel):
         self.btn_download = ctk.CTkButton(foot, text="Descargar", width=150, height=36, fg_color=ACCENT,
                                           hover_color=ACCENT, command=self._start_download)
         self.btn_download.pack(side="right")
-        self.btn_close = ctk.CTkButton(foot, text="Cerrar", width=140, height=36, fg_color="transparent", text_color=TEXT,
+        self.btn_close = ctk.CTkButton(foot, text="Cerrar", width=150, height=36, fg_color="transparent", text_color=TEXT,
                                        border_width=1, border_color=BORDER, hover=False, command=self._on_close_button)
         self.btn_close.pack(side="right", padx=(0, 10))
         self.btn_retry = ctk.CTkButton(foot, text="Buscar de nuevo", width=140, height=36, fg_color="transparent",
@@ -107,7 +148,7 @@ class ModelManager(ctk.CTkToplevel):
                                        command=self._load_installed)
         self.btn_retry.pack(side="left")
 
-    def _add_row(self, m: mc.CatalogModel, bold) -> None:
+    def _add_row(self, item: Item, bold) -> None:
         row = ctk.CTkFrame(self.scroll, fg_color=SURFACE, corner_radius=8, border_width=1, border_color=BORDER)
         row.pack(fill="x", padx=4, pady=3)
         row.grid_columnconfigure(1, weight=1)
@@ -115,13 +156,14 @@ class ModelManager(ctk.CTkToplevel):
         cb = ctk.CTkCheckBox(row, text="", variable=var, width=24, command=self._on_toggle,
                              fg_color=ACCENT, hover_color=ACCENT)
         cb.grid(row=0, column=0, rowspan=2, padx=(12, 4), pady=10)
-        ctk.CTkLabel(row, text=m.title, font=bold, text_color=TEXT, anchor="w").grid(row=0, column=1, sticky="w", pady=(8, 0))
-        ctk.CTkLabel(row, text=m.purpose, text_color=MUTED, anchor="w").grid(row=1, column=1, sticky="w", pady=(0, 8))
-        ctk.CTkLabel(row, text=mc.human_size(m.size_gb), text_color=MUTED).grid(row=0, column=2, padx=14, sticky="e", pady=(8, 0))
+        ctk.CTkLabel(row, text=item.title, font=bold, text_color=TEXT, anchor="w").grid(row=0, column=1, sticky="w", pady=(8, 0))
+        ctk.CTkLabel(row, text=item.purpose, text_color=MUTED, anchor="w", justify="left", wraplength=430).grid(
+            row=1, column=1, sticky="w", pady=(0, 8))
+        ctk.CTkLabel(row, text=mc.human_size(item.size_gb), text_color=MUTED).grid(row=0, column=2, padx=14, sticky="e", pady=(8, 0))
         status = ctk.CTkLabel(row, text="", text_color=ACCENT)
         status.grid(row=1, column=2, padx=14, sticky="e", pady=(0, 8))
-        self.vars[m.name] = var
-        self.rows[m.name] = {"cb": cb, "status": status, "model": m}
+        self.vars[item.key] = var
+        self.rows[item.key] = {"cb": cb, "status": status, "item": item}
 
     # ------------------------------------------------------------------ selección
     def _on_segment(self, label: str) -> None:
@@ -134,10 +176,20 @@ class ModelManager(ctk.CTkToplevel):
 
     def _apply_preset(self, preset: str) -> None:
         chosen = {m.name for m in mc.preset_models(preset)}
-        for name, var in self.vars.items():
-            var.set(name in chosen or mc.is_installed(name, self.installed))
+        if preset == "completo":
+            chosen |= {i.key for i in self.items if i.group != "ollama"}
+        for key, var in self.vars.items():
+            var.set(key in chosen or self._is_installed(self.rows[key]["item"]))
         self.seg.set(mc.PRESET_LABELS[preset])
         self.preset_info.configure(text=mc.PRESET_INFO[preset])
+        self._refresh_rows()
+
+    def _preselect(self, keys: tuple[str, ...]) -> None:
+        """Marca solo estos modelos (por ejemplo, Whisper cuando se llega desde la página de Audio)."""
+        for key, var in self.vars.items():
+            var.set(key in keys or self._is_installed(self.rows[key]["item"]))
+        self.seg.set("Elegir")
+        self.preset_info.configure(text=mc.PRESET_INFO["custom"])
         self._refresh_rows()
 
     def _on_toggle(self) -> None:
@@ -145,18 +197,25 @@ class ModelManager(ctk.CTkToplevel):
         self.preset_info.configure(text=mc.PRESET_INFO["custom"])
         self._refresh_summary()
 
-    def _selected(self) -> list[mc.CatalogModel]:
-        return [r["model"] for n, r in self.rows.items() if self.vars[n].get()]
+    def _is_installed(self, item: Item) -> bool:
+        if item.group == "ollama":
+            return mc.is_installed(item.key, self.installed)
+        if item.group == "image":
+            return image_models.is_installed(item.ref)
+        return audio_models.is_installed(item.ref)
 
-    def _todo(self) -> list[mc.CatalogModel]:
-        return mc.pending(self._selected(), self.installed)
+    def _selected(self) -> list[Item]:
+        return [r["item"] for key, r in self.rows.items() if self.vars[key].get()]
+
+    def _todo(self) -> list[Item]:
+        return [i for i in self._selected() if not self._is_installed(i)]
 
     # ------------------------------------------------------------------ estado de la ventana
     def _refresh_rows(self) -> None:
-        for name, r in self.rows.items():
-            inst = mc.is_installed(name, self.installed)
+        for key, r in self.rows.items():
+            inst = self._is_installed(r["item"])
             if inst:
-                self.vars[name].set(True)
+                self.vars[key].set(True)
             r["cb"].configure(state="disabled" if inst or self.downloading else "normal")
             if inst:
                 r["status"].configure(text="✓ Instalado")
@@ -164,23 +223,37 @@ class ModelManager(ctk.CTkToplevel):
                 r["status"].configure(text="")
         self._refresh_summary()
 
+    def _space(self, todo: list[Item]) -> tuple[bool, float, float, str]:
+        """(cabe, GB que faltan, GB a descargar, texto del espacio libre) mirando el disco de Ollama y el de imágenes y audio."""
+        need_o = round(sum(i.size_gb for i in todo if i.group == "ollama"), 2)
+        need_x = round(sum(i.size_gb for i in todo if i.group != "ollama"), 2)
+        free_o = mc.free_gb()
+        free_x = mc.free_gb(image_models.MODELS_DIR)
+        total = round(need_o + need_x, 2)
+        if need_o and need_x and not mc.same_drive(mc.models_dir(), image_models.MODELS_DIR):
+            ok_o, miss_o = mc.space_check(need_o, free_o)
+            ok_x, miss_x = mc.space_check(need_x, free_x)
+            text = f"{mc.human_size(free_o)} para Ollama y {mc.human_size(free_x)} para imágenes y audio"
+            return ok_o and ok_x, max(miss_o, miss_x), total, text
+        free = free_x if need_x and not need_o else free_o
+        fits, missing = mc.space_check(total, free)
+        return fits, missing, total, mc.human_size(free)
+
     def _refresh_summary(self) -> None:
         todo = self._todo()
-        need = mc.total_gb(todo)
-        free = mc.free_gb()
-        fits, missing = mc.space_check(need, free)
+        fits, missing, need, free_text = self._space(todo)
         if not todo:
             text = "Todo lo que has marcado ya está instalado." if self._selected() else "Marca al menos un modelo."
             color = MUTED
         elif fits:
-            text = f"A descargar: {mc.human_size(need)} en {_plural(len(todo))} · Espacio libre: {mc.human_size(free)}"
+            text = f"A descargar: {mc.human_size(need)} en {_plural(len(todo))} · Espacio libre: {free_text}"
             color = TEXT
         else:
-            text = (f"No hay espacio suficiente: faltan {missing:.1f} GB "
-                    f"(necesitas {mc.human_size(need)} y quedan {mc.human_size(free)} libres).")
+            text = f"No hay espacio suficiente: faltan {missing:.1f} GB (necesitas {mc.human_size(need)}; libres: {free_text})."
             color = RED
         self.summary.configure(text=text, text_color=color)
-        can = bool(todo) and fits and self.ollama_ok is not False and not self.downloading
+        blocked = self.ollama_ok is False and any(i.group == "ollama" for i in todo)
+        can = bool(todo) and fits and not blocked and not self.downloading
         self.btn_download.configure(state="normal" if can else "disabled")
         self.btn_retry.configure(state="disabled" if self.downloading else "normal")
         self.btn_close.configure(text="Cancelar descarga" if self.downloading else "Cerrar")
@@ -218,39 +291,74 @@ class ModelManager(ctk.CTkToplevel):
         self.cancel.clear()
         self.bar.set(0)
         self.status_lbl.configure(text="Empezando…", text_color=MUTED)
-        for m in todo:
-            self.rows[m.name]["status"].configure(text="En cola")
+        for item in todo:
+            self.rows[item.key]["status"].configure(text="En cola")
         self._refresh_rows()
         threading.Thread(target=self._worker, args=(todo,), daemon=True).start()
 
-    def _worker(self, todo: list[mc.CatalogModel]) -> None:
-        total = mc.total_gb(todo) or 1.0
+    def _worker(self, todo: list[Item]) -> None:
+        total = round(sum(i.size_gb for i in todo), 2) or 1.0
         done = 0.0
         try:
-            client = get_client(self.cfg)
-            for idx, m in enumerate(todo, 1):
-                self.q.put(("current", m.name, None))
-                label = f"Descargando {m.title} ({idx} de {len(todo)})"
-                best, last = 0.0, 0.0
-                for part in client.pull(m.name, stream=True):
-                    if self.cancel.is_set():
-                        raise _Stop
-                    size = getattr(part, "total", None) or 0
-                    got = getattr(part, "completed", None) or 0
-                    if size >= 50_000_000:          # solo la capa grande: se ignoran manifiestos y capas diminutas
-                        best = max(best, min(1.0, got / size))
-                    now = time.monotonic()
-                    if now - last >= 0.2:
-                        last = now
-                        frac = min(0.999, (done + best * m.size_gb) / total)
-                        self.q.put(("progress", frac, f"{label} · {best * 100:.0f} %"))
-                done += m.size_gb
-                self.q.put(("model_done", m.name, None))
+            client = None
+            for idx, item in enumerate(todo, 1):
+                self.q.put(("current", item.key, None))
+                label = f"Descargando {item.title} ({idx} de {len(todo)})"
+                if item.group == "ollama":
+                    client = client or get_client(self.cfg)
+                    self._pull_ollama(client, item, label, done, total)
+                else:
+                    self._download_extra(item, label, done, total)
+                done += item.size_gb
+                self.q.put(("model_done", item.key, None))
             self.q.put(("finished", None, None))
         except _Stop:
             self.q.put(("cancelled", None, None))
         except Exception as exc:
             self.q.put(("error", str(exc), None))
+
+    def _pull_ollama(self, client, item: Item, label: str, done: float, total: float) -> None:
+        best, last = 0.0, 0.0
+        for part in client.pull(item.key, stream=True):
+            if self.cancel.is_set():
+                raise _Stop
+            size = getattr(part, "total", None) or 0
+            got = getattr(part, "completed", None) or 0
+            if size >= 50_000_000:          # solo la capa grande: se ignoran manifiestos y capas diminutas
+                best = max(best, min(1.0, got / size))
+            now = time.monotonic()
+            if now - last >= 0.2:
+                last = now
+                frac = min(0.999, (done + best * item.size_gb) / total)
+                self.q.put(("progress", frac, f"{label} · {best * 100:.0f} %"))
+
+    def _download_extra(self, item: Item, label: str, done: float, total: float) -> None:
+        """Imágenes y audio: descarga verificada con SHA-256; el progreso se mide por lo que va pesando la carpeta."""
+        outcome: dict[str, Exception] = {}
+
+        def progress(_msg: str) -> None:
+            if self.cancel.is_set():
+                raise _Stop          # se detiene al terminar el archivo en curso
+
+        def run() -> None:
+            try:
+                if item.group == "image":
+                    image_models.download(item.ref, progress)
+                else:
+                    audio_models.download(progress, item.ref)
+            except Exception as exc:
+                outcome["exc"] = exc
+
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        expected = max(1.0, item.size_gb * 1e9)
+        while thread.is_alive():
+            thread.join(0.4)
+            part = min(0.99, mc.dir_size(item.ref.dir) / expected)
+            frac = min(0.999, (done + part * item.size_gb) / total)
+            self.q.put(("progress", frac, f"{label} · {part * 100:.0f} %"))
+        if "exc" in outcome:
+            raise outcome["exc"]
 
     # ------------------------------------------------------------------ cola de mensajes
     def _poll(self) -> None:
@@ -276,7 +384,7 @@ class ModelManager(ctk.CTkToplevel):
         elif kind == "ollama_down":
             self.ollama_ok = False
             self._show_banner("No encuentro Ollama funcionando en este equipo. Instálalo desde ollama.com/download, "
-                              "ábrelo y pulsa «Buscar de nuevo».")
+                              "ábrelo y pulsa «Buscar de nuevo». (Stable Diffusion y Whisper no lo necesitan.)")
             self._refresh_summary()
         elif kind == "current":
             self.rows[a]["status"].configure(text="Descargando…")
@@ -284,7 +392,8 @@ class ModelManager(ctk.CTkToplevel):
             self.bar.set(a)
             self.status_lbl.configure(text=b, text_color=MUTED)
         elif kind == "model_done":
-            self.installed.add(mc.normalize(a))
+            if self.rows[a]["item"].group == "ollama":
+                self.installed.add(mc.normalize(a))
             self._refresh_rows()
         elif kind == "finished":
             self.downloading = False
@@ -307,7 +416,7 @@ class ModelManager(ctk.CTkToplevel):
     def _on_close_button(self) -> None:
         if self.downloading:
             self.cancel.set()
-            self.status_lbl.configure(text="Cancelando…", text_color=MUTED)
+            self.status_lbl.configure(text="Cancelando… (se detiene al terminar el archivo en curso)", text_color=MUTED)
         else:
             self._close()
 
@@ -325,8 +434,8 @@ class ModelManager(ctk.CTkToplevel):
         self.destroy()
 
 
-def open_manager(master, cfg: dict, on_close=None) -> ModelManager:
-    """Abre el gestor (una sola ventana a la vez)."""
+def open_manager(master, cfg: dict, on_close=None, preselect: tuple[str, ...] = ()) -> ModelManager:
+    """Abre el gestor (una sola ventana a la vez). `preselect` marca de entrada modelos concretos."""
     current = getattr(master, "_model_manager", None)
     if current is not None:
         try:
@@ -336,6 +445,6 @@ def open_manager(master, cfg: dict, on_close=None) -> ModelManager:
                 return current
         except tk.TclError:
             pass
-    win = ModelManager(master, cfg, on_close)
+    win = ModelManager(master, cfg, on_close, preselect)
     master._model_manager = win
     return win

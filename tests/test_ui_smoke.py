@@ -73,7 +73,7 @@ assert abiertos and app.active == "settings", (abiertos, app.active)
 mm_module.open_manager = real_open
 messagebox.askyesno = lambda title, msg, **k: (avisos.append((title, msg)), False)[1]
 gestor = mm_module.ModelManager(app, app.cfg); app.update()
-assert len(gestor.rows) == 7, len(gestor.rows)
+assert len(gestor.rows) == 10, len(gestor.rows)
 gestor._close(); app.update()
 app_module.check_setup = lambda cfg, **k: [Step("Ollama", True, "responde", essential=True)]
 avisos.clear(); app.show("pdf"); app._first_run_check()

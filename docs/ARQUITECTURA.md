@@ -36,7 +36,7 @@ otra dependencia, se discute aquí primero.
 | `agent/` | Acciones en el PC con permiso | `policy` (rutas), `tools` (8 herramientas), `loop` (bucle, permisos, auditoría), `sandbox` (Python aislado) |
 | `rag/` | Preguntar a documentos | `index` (FTS5 + embeddings, RRF), `ask` (prompt y comprobación de citas y cifras) |
 | `study/` | Material de estudio | `tasks` (prompts y validación de JSON), `check` (✓ ✗ ⚠ por igualdad) |
-| `audio/` | Transcripción local de audio y vídeo, sin depender de otros paquetes | `transcriber` (faster-whisper) |
+| `audio/` | Transcripción local de audio y vídeo; depende solo de `core` | `transcriber` (faster-whisper), `models` (descarga verificada de Whisper) |
 | `images/` | Imágenes | `models` (descarga verificada), `generate` (diffusers), `edit` (Pillow), `clipboard` |
 | `ui/` | Ventana y páginas | `app`, una página por sección, `model_picker`, `confirm_dialog`, `htmlview`, `theme` |
 

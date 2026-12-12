@@ -13,7 +13,7 @@ from tkinter import filedialog
 
 import customtkinter as ctk
 
-from ..audio.transcriber import AUDIO_EXTENSIONS, AudioTranscriber, TranscribeResult, default_device, download_command
+from ..audio.transcriber import AUDIO_EXTENSIONS, AudioTranscriber, TranscribeResult, default_device
 from ..chat.engine import ChatEngine, Params
 from ..core.paths import BASE_DIR
 from .theme import ACCENT, BORDER, ERR, MUTED, OK, SURFACE, TEXT, WARN, font, ghost_button, label, primary_button
@@ -75,7 +75,7 @@ class AudioPage(ctk.CTkFrame):
         self.notice = label(self.notice_box, "", 13, anchor="w", justify="left", wraplength=860)
         self.notice.configure(text_color=WARN)
         self.notice.pack(fill="x", padx=14, pady=(10, 6))
-        self.btn_cmd = ghost_button(self.notice_box, "Copiar comando de descarga", self._copy_command, width=230, height=30)
+        self.btn_cmd = ghost_button(self.notice_box, "Abrir gestor de modelos…", self._open_models, width=230, height=30)
 
         row = ctk.CTkFrame(self, fg_color="transparent")
         row.pack(fill="x", padx=24, pady=(4, 4))
@@ -123,7 +123,7 @@ class AudioPage(ctk.CTkFrame):
             self.notice_box.pack_forget()
         else:
             if self.transcriber.can_download_model():
-                reason += "\nPulsa «Copiar comando», pégalo en PowerShell dentro de la carpeta del proyecto y vuelve aquí cuando termine."
+                reason += "\nPulsa «Abrir gestor de modelos» y descarga Whisper (una sola vez); al cerrarlo, aquí se actualiza solo."
                 self.btn_cmd.pack(anchor="w", padx=14, pady=(0, 12))
             else:
                 self.btn_cmd.pack_forget()
@@ -216,10 +216,9 @@ class AudioPage(ctk.CTkFrame):
             self.clipboard_append(text)
             self._status("Texto copiado al portapapeles.", "ok")
 
-    def _copy_command(self) -> None:
-        self.clipboard_clear()
-        self.clipboard_append(download_command(self.model_path))
-        self._status("Comando copiado. Pégalo en PowerShell, dentro de la carpeta del proyecto.", "ok")
+    def _open_models(self) -> None:
+        from .model_manager import open_manager
+        open_manager(self.app, self.cfg, on_close=self._check_ready, preselect=("audio:whisper-small",))
 
     def save_to_file(self) -> None:
         text = self.txt.get("1.0", "end-1c")
