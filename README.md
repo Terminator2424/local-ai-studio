@@ -1,5 +1,9 @@
 # Local AI Studio
 
+**Español** · [English](README.en.md)
+
+[![CI](https://github.com/Terminator2424/local-ai-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Terminator2424/local-ai-studio/actions/workflows/ci.yml) [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=Terminator2424_local-ai-studio&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Terminator2424_local-ai-studio) [![Fiabilidad](https://sonarcloud.io/api/project_badges/measure?project=Terminator2424_local-ai-studio&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=Terminator2424_local-ai-studio) [![Seguridad](https://sonarcloud.io/api/project_badges/measure?project=Terminator2424_local-ai-studio&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=Terminator2424_local-ai-studio) [![Mantenibilidad](https://sonarcloud.io/api/project_badges/measure?project=Terminator2424_local-ai-studio&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=Terminator2424_local-ai-studio) [![Release](https://img.shields.io/github/v/release/Terminator2424/local-ai-studio)](https://github.com/Terminator2424/local-ai-studio/releases/latest)
+
 Asistente de IA **100 % local** para Windows: resume PDFs con fórmulas y código **sin inventar nada**, responde a tus propios
 documentos **citando la página**, conversa, ayuda a estudiar, genera y edita imágenes, y puede ejecutar acciones sencillas en tu PC
 **solo con tu permiso**. Nada de lo que escribes ni de tus documentos sale del equipo: sin nube, sin cuentas, sin telemetría.
@@ -41,6 +45,8 @@ Descarga **LocalAIStudio-Setup-1.1.0.exe** desde [Releases](https://github.com/T
 - **No incluye** la generación de imágenes ni la transcripción de audio (necesitan PyTorch y faster-whisper): para eso usa la instalación de abajo.
 - Windows SmartScreen puede avisar de «editor desconocido» porque el instalador no está firmado digitalmente. Pulsa «Más información» y «Ejecutar de todas formas»; el código es abierto y el instalador se genera con `installer/build_installer.ps1`.
 - Tus datos (resúmenes, conversaciones, configuración) no se borran al actualizar ni al desinstalar.
+
+<p align="center"><img src="docs/img/instalador.png" alt="Asistente de instalación" height="300"> <img src="docs/img/modelos.png" alt="Gestor de modelos" height="300"></p>
 
 ## Inicio rápido (Windows 10/11)
 
@@ -98,7 +104,7 @@ código se verifican con código. Lo que no se puede comprobar sale con ⚠ y di
 python -m pip install -r requirements-dev.txt
 python -m ruff check .                                   # 0 errores
 python -m mypy local_ai_studio                           # 0 errores
-python -m unittest discover -s tests                     # 357 pruebas, sin Ollama ni GPU
+python -m unittest discover -s tests                     # 377 pruebas, sin Ollama ni GPU
 python -m bandit -r local_ai_studio app.py -ll           # 0 hallazgos
 ```
 La integración continua (GitHub Actions) ejecuta lo mismo en cada cambio. La capa de lógica tiene un 81 % de cobertura; la interfaz
@@ -120,7 +126,7 @@ local_ai_studio/
   study/   tarjetas y verificación de pasos
   images/  catálogo y descarga verificada, generación (diffusers), edición (Pillow)
   ui/      ventana principal y páginas (CustomTkinter)
-tests/                       357 pruebas
+tests/                       377 pruebas
 docs/                        capacidades, arquitectura y auditoría
 ```
 Datos de usuario (fuera de git): `config.yaml`, `resumenes/`, `imagenes/`, `conversations/`, `outputs/`, `models/`, `workspace/`, `logs/`.

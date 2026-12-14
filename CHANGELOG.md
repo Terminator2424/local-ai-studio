@@ -10,6 +10,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - **Gestor de modelos**: ventana para descargar los modelos de Ollama por paquetes (mínimo, recomendado, completo) o uno a uno y, en la instalación completa, Stable Diffusion y Whisper con hashes SHA-256 verificados; con tamaños, espacio libre por unidad, progreso y cancelación.
 - Botón «Gestor de modelos…» en Ajustes → Primeros pasos, y el aviso de primer arranque ofrece abrirlo.
 - `pyttsx3` y `sounddevice` declarados en `requirements.txt`; `requirements-ocr.txt` para pix2tex (opcional).
+- README en inglés (`README.en.md`), insignias de CI y SonarCloud y capturas del gestor y del instalador (`installer/capturas.py` las regenera).
+- El CI exige una cobertura mínima de 50 % y SonarCloud analiza cada cambio.
 
 ### Corregido
 - Las 34 advertencias de SonarCloud: regex sin coste cuadrático, validación del host local de Ollama, aserciones triviales en las pruebas y confirmación del agente con un objeto dedicado (`ConfirmSlot`).
