@@ -6,6 +6,7 @@ Los tamaños son los que muestra `ollama list` (1 GB = 10^9 bytes).
 from __future__ import annotations
 
 import os
+import re
 import shutil
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -128,3 +129,8 @@ def dir_size(path: Path | str) -> int:
 def same_drive(a: Path | str, b: Path | str) -> bool:
     """¿Las dos rutas están en la misma unidad de disco?"""
     return Path(a).resolve().anchor.lower() == Path(b).resolve().anchor.lower()
+
+
+def i18n_key(name: str) -> str:
+    """Parte final de la clave de traducción de un modelo («qwen2.5:7b» -> «qwen2_5_7b»)."""
+    return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")

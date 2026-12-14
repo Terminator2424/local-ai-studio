@@ -1,7 +1,9 @@
-"""Tema compartido por todas las páginas: paleta (claro, oscuro), fuente y estado del modo oscuro.
+"""Sistema de diseño de la interfaz: paleta (claro, oscuro), tipografía y componentes comunes.
 
-Fondo blanco por defecto, acento rojo, interruptor de modo oscuro. Cada color es una tupla (claro, oscuro) para que
-CustomTkinter cambie solo al alternar el modo.
+Cada color es una tupla (claro, oscuro) para que CustomTkinter cambie solo al alternar el modo. Todas las páginas usan estos
+nombres, así que cambiar un valor aquí cambia toda la aplicación. Sin emojis: los iconos se dibujan en ui/icons.py.
+
+Capas: BG (lienzo de la ventana) -> SURFACE (tarjetas y paneles) -> SUNKEN (campos y menús dentro de una tarjeta).
 """
 from __future__ import annotations
 
@@ -15,11 +17,15 @@ from ..core.paths import CACHE_DIR
 
 log = logging.getLogger(__name__)
 
-BG = ("#ffffff", "#0f1115")
-SURFACE = ("#f6f7f9", "#171a21")
-BORDER = ("#e3e5e8", "#2a2f3a")
-TEXT = ("#16181d", "#e9ebf0")
-MUTED = ("#6b7280", "#9aa3b2")
+BG = ("#f2f3f5", "#0d0f14")
+SIDEBAR = ("#ffffff", "#11141a")
+SURFACE = ("#ffffff", "#161a21")
+SUNKEN = ("#f2f3f5", "#1e232c")
+HOVER = ("#eaecf0", "#232935")
+SELECTED = ("#fdeced", "#2c1b1f")
+BORDER = ("#e2e5ea", "#2a303b")
+TEXT = ("#14171c", "#eceef3")
+MUTED = ("#667085", "#9aa3b2")
 ACCENT = ("#d62839", "#ef4444")
 ACCENT_H = ("#b81f2e", "#dc2626")
 OK = ("#15803d", "#4ade80")
@@ -28,6 +34,9 @@ ERR = ("#b91c1c", "#f87171")
 LOG_COLORS = {"light": {"ok": "#15803d", "run": "#d62839", "warn": "#b45309", "err": "#b91c1c", "time": "#9ca3af"},
               "dark": {"ok": "#4ade80", "run": "#ef4444", "warn": "#fbbf24", "err": "#f87171", "time": "#6b7280"}}
 UI_STATE = CACHE_DIR / "ui.json"
+
+RADIUS = 12
+RADIUS_SM = 8
 
 
 def pick_font() -> str:
@@ -66,15 +75,20 @@ def font(size: int = 13, weight: str = "normal") -> ctk.CTkFont:
 
 
 def primary_button(parent, text, command, **kw) -> ctk.CTkButton:
+    """La acción principal de una pantalla (una por pantalla): relleno de acento."""
     kw.setdefault("height", 36)
-    return ctk.CTkButton(parent, text=text, command=command, corner_radius=8, fg_color=ACCENT, hover_color=ACCENT_H,
-                         text_color="#ffffff", font=font(13, "bold"), **kw)
+    kw.setdefault("corner_radius", RADIUS_SM)
+    kw.setdefault("font", font(13, "bold"))
+    return ctk.CTkButton(parent, text=text, command=command, fg_color=ACCENT, hover_color=ACCENT_H, text_color="#ffffff", **kw)
 
 
 def ghost_button(parent, text, command, **kw) -> ctk.CTkButton:
+    """Acción secundaria: borde fino y sin relleno."""
     kw.setdefault("height", 32)
-    return ctk.CTkButton(parent, text=text, command=command, corner_radius=8, fg_color="transparent", border_width=1,
-                         border_color=BORDER, text_color=TEXT, hover_color=SURFACE, font=font(13), **kw)
+    kw.setdefault("corner_radius", RADIUS_SM)
+    kw.setdefault("font", font(13))
+    return ctk.CTkButton(parent, text=text, command=command, fg_color="transparent", border_width=1, border_color=BORDER,
+                         text_color=TEXT, hover_color=HOVER, **kw)
 
 
 def label(parent, text, size=13, weight="normal", muted=False, **kw) -> ctk.CTkLabel:
@@ -82,9 +96,15 @@ def label(parent, text, size=13, weight="normal", muted=False, **kw) -> ctk.CTkL
 
 
 def option_menu(parent, values, variable=None, command=None, **kw) -> ctk.CTkOptionMenu:
-    return ctk.CTkOptionMenu(parent, values=values, variable=variable, command=command, height=32, fg_color=SURFACE,
-                             button_color=ACCENT, button_hover_color=ACCENT_H, text_color=TEXT, dropdown_fg_color=SURFACE,
-                             dropdown_text_color=TEXT, dropdown_hover_color=BORDER, font=font(13), **kw)
+    """Desplegable neutro: el campo y su flecha del mismo tono (sin el bloque de color de antes)."""
+    kw.setdefault("height", 34)
+    kw.setdefault("corner_radius", RADIUS_SM)
+    kw.setdefault("anchor", "w")
+    kw.setdefault("font", font(13))
+    kw.setdefault("dropdown_font", font(13))
+    return ctk.CTkOptionMenu(parent, values=values, variable=variable, command=command, fg_color=SUNKEN, button_color=SUNKEN,
+                             button_hover_color=HOVER, text_color=TEXT, dropdown_fg_color=SURFACE, dropdown_text_color=TEXT,
+                             dropdown_hover_color=HOVER, **kw)
 
 
 def slider(parent, **kw) -> ctk.CTkSlider:

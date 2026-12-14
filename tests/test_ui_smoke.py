@@ -79,6 +79,13 @@ app_module.check_setup = lambda cfg, **k: [Step("Ollama", True, "responde", esse
 avisos.clear(); app.show("pdf"); app._first_run_check()
 assert not avisos and app.active == "pdf", "sin carencias no debe molestar"
 app_module.check_setup = original
+import local_ai_studio.core.i18n as i18n_module
+app._on_language('en'); app.update()
+assert i18n_module.current() == 'en' and app.nav['pdf'].cget('text').strip() == 'Summarize PDF', app.nav['pdf'].cget('text')
+app._on_language('es'); app.update()
+assert app.nav['pdf'].cget('text').strip() == 'Resumir PDF', app.nav['pdf'].cget('text')
+app._set_compact(True); app.update(); assert app.nav['pdf'].cget('text') == ''
+app._set_compact(False); app.update(); assert app.nav['pdf'].cget('text').strip() == 'Resumir PDF'
 app._toggle_dark(); app.update(); app._toggle_dark(); app.update()
 app.destroy()
 print("OK", len(PAGES))
@@ -88,7 +95,7 @@ print("OK", len(PAGES))
 class TestInterfaz(unittest.TestCase):
     def test_se_abren_todas_las_paginas_sin_errores(self):
         with tempfile.TemporaryDirectory() as home:
-            env = {**os.environ, "LOCAL_AI_STUDIO_HOME": home, "PYTHONIOENCODING": "utf-8", "LOCAL_AI_STUDIO_SKIP_FIRSTRUN": "1"}
+            env = {**os.environ, "LOCAL_AI_STUDIO_HOME": home, "PYTHONIOENCODING": "utf-8", "LOCAL_AI_STUDIO_SKIP_FIRSTRUN": "1", "LOCAL_AI_STUDIO_LANG": "es"}
             r = subprocess.run([sys.executable, "-c", SCRIPT, str(ROOT)], env=env, capture_output=True, text=True,
                                timeout=180, check=False, encoding="utf-8", errors="replace")
             if r.returncode == 3 and "NO_DISPLAY" in r.stdout:

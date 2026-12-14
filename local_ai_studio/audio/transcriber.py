@@ -80,6 +80,12 @@ class AudioTranscriber:
             return "Falta el modelo de Whisper (unos 500 MB). Hay que descargarlo una sola vez."
         return None
 
+    def status_code(self) -> str:
+        """«ok», «frozen» (instalador sin Whisper), «no_lib» o «no_model»."""
+        if importlib.util.find_spec("faster_whisper") is None:
+            return "frozen" if getattr(sys, "frozen", False) else "no_lib"
+        return "no_model" if self.model_missing() else "ok"
+
     def load_model(self):
         """Carga el modelo en memoria (solo la primera vez)."""
         if self._model is None:
