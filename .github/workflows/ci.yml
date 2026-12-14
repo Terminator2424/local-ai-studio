@@ -36,7 +36,7 @@ jobs:
       - name: Pruebas con cobertura
         run: |
           python -m coverage run --source=local_ai_studio -m unittest discover -s tests -v
-          python -m coverage report --skip-empty
+          python -m coverage report --skip-empty --fail-under=50
 
       - name: Seguridad del código (bandit)
         run: python -m bandit -r local_ai_studio app.py -ll -q
