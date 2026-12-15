@@ -17,22 +17,22 @@ from ..core.paths import CACHE_DIR
 
 log = logging.getLogger(__name__)
 
-BG = ("#f2f3f5", "#0d0f14")
+BG = ("#f5f6f8", "#0d1016")
 SIDEBAR = ("#ffffff", "#11141a")
 SURFACE = ("#ffffff", "#161a21")
 SUNKEN = ("#f2f3f5", "#1e232c")
 HOVER = ("#eaecf0", "#232935")
-SELECTED = ("#fdeced", "#2c1b1f")
+SELECTED = ("#eef2ff", "#1a2140")
 BORDER = ("#e2e5ea", "#2a303b")
 TEXT = ("#14171c", "#eceef3")
 MUTED = ("#667085", "#9aa3b2")
-ACCENT = ("#d62839", "#ef4444")
-ACCENT_H = ("#b81f2e", "#dc2626")
+ACCENT = ("#3b5bdb", "#5c7cfa")
+ACCENT_H = ("#2f4ac0", "#4a68e0")
 OK = ("#15803d", "#4ade80")
 WARN = ("#b45309", "#fbbf24")
 ERR = ("#b91c1c", "#f87171")
-LOG_COLORS = {"light": {"ok": "#15803d", "run": "#d62839", "warn": "#b45309", "err": "#b91c1c", "time": "#9ca3af"},
-              "dark": {"ok": "#4ade80", "run": "#ef4444", "warn": "#fbbf24", "err": "#f87171", "time": "#6b7280"}}
+LOG_COLORS = {"light": {"ok": "#15803d", "run": "#3b5bdb", "warn": "#b45309", "err": "#b91c1c", "time": "#9ca3af"},
+              "dark": {"ok": "#4ade80", "run": "#7c93ff", "warn": "#fbbf24", "err": "#f87171", "time": "#6b7280"}}
 UI_STATE = CACHE_DIR / "ui.json"
 
 RADIUS = 12

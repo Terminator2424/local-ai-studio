@@ -55,7 +55,8 @@ PAGES = {
 NAV_ICONS = {"pdf": "pdf", "docs": "docs", "chat": "chat", "study": "study", "gen": "gen", "edit": "edit",
              "audio": "audio", "settings": "settings"}
 SIDEBAR_W, SIDEBAR_COMPACT_W, COMPACT_BELOW = 232, 68, 1060
-PREBUILD = ("chat", "docs", "study", "audio", "edit")     # «Ajustes» y «Generar imagen» pesan: se crean al abrirlas
+PREBUILD = ("chat", "docs", "study", "audio", "edit", "gen", "settings")  # precarga por turnos
+# antes:     # «Ajustes» y «Generar imagen» pesan: se crean al abrirlas
 
 
 class StudioApp(_Base):
@@ -334,8 +335,6 @@ class StudioApp(_Base):
         loading = None
         if key not in self.pages:
             # primera vez: se marca ya la página en el menú y se muestra «Cargando…» mientras se construye
-            for p in self.pages.values():
-                p.grid_forget()
             loading = ctk.CTkLabel(self.content, text=t("common.loading"), font=font(14), text_color=MUTED)
             loading.grid(row=0, column=0)
             self._highlight(key)
@@ -349,9 +348,8 @@ class StudioApp(_Base):
                 current.grid(row=0, column=0, sticky="nsew")
                 self._highlight(self.active)
             return
-        for p in self.pages.values():
-            p.grid_forget()
-        page.grid(row=0, column=0, sticky="nsew")
+        page.grid(row=0, column=0, sticky="nsew")      # todas las paginas comparten la celda: la activa se sube, sin redibujar
+        page.tkraise()
         self.active = key
         self._highlight(key)
         if hasattr(page, "on_show"):

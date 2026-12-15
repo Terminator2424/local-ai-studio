@@ -52,7 +52,7 @@ def button(parent, text, command, kind: str = "soft", icon: str | None = None, *
         kw["compound"] = "left"
     style: dict[str, Any]
     if kind == "primary":
-        style = {"fg_color": ACCENT, "hover_color": ACCENT_H, "text_color": "#ffffff", "text_color_disabled": ("#f6c6cb", "#7a3a40")}
+        style = {"fg_color": ACCENT, "hover_color": ACCENT_H, "text_color": "#ffffff", "text_color_disabled": ("#b8c4f4", "#2c3768")}
     elif kind == "ghost":
         style = {"fg_color": "transparent", "hover_color": HOVER, "text_color": TEXT, "border_width": 1, "border_color": BORDER,
                  "text_color_disabled": DISABLED}
@@ -114,5 +114,25 @@ class DropZone(ctk.CTkFrame):
             widget.bind("<Button-1>", lambda _e: on_click())
 
     def set_texts(self, title: str, hint: str) -> None:
+        self.title_lbl.configure(text=title)
+        self.hint_lbl.configure(text=hint)
+
+
+class EmptyState(ctk.CTkFrame):
+    """Estado vacio: icono de linea, un titulo corto y una frase que diga que hacer."""
+
+    def __init__(self, master, icon_name: str, title: str, hint: str = "", **kw):
+        super().__init__(master, fg_color="transparent", **kw)
+        self.grid_columnconfigure(0, weight=1)
+        self.icon_lbl = ctk.CTkLabel(self, text="", image=icons.icon(icon_name, "muted", 40))
+        self.icon_lbl.grid(row=0, column=0, pady=(0, 10))
+        self.title_lbl = ctk.CTkLabel(self, text=title, font=font(14, "bold"), text_color=TEXT, justify="center")
+        self.title_lbl.grid(row=1, column=0, padx=16)
+        self.hint_lbl = ctk.CTkLabel(self, text=hint, font=font(12), text_color=MUTED, justify="center")
+        self.hint_lbl.grid(row=2, column=0, padx=16, pady=(2, 0))
+        autowrap(self.title_lbl, self, pad=32)
+        autowrap(self.hint_lbl, self, pad=32)
+
+    def set_texts(self, title: str, hint: str = "") -> None:
         self.title_lbl.configure(text=title)
         self.hint_lbl.configure(text=hint)
