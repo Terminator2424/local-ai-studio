@@ -1,4 +1,4 @@
-﻿# Entorno EXACTO con el que se probó Local AI Studio (pip freeze, Python 3.12, Windows 11). Solo de referencia (Dependabot no lo mira, a propósito: incluye paquetes de desarrollo que no son dependencias de la app):
+# Entorno EXACTO con el que se probó Local AI Studio (pip freeze, Python 3.12, Windows 11). Solo de referencia (Dependabot no lo mira, a propósito: incluye paquetes de desarrollo que no son dependencias de la app):
 # para instalar usa requirements.txt. torch viene de https://download.pytorch.org/whl/cu128 (build +cu128).
 accelerate==1.15.0
 albucore==0.0.23
@@ -43,7 +43,7 @@ httpx2==2.13.1
 huggingface_hub==1.33.0
 identify==2.6.20
 idna==3.20
-importlib_metadata==9.0.1
+importlib_metadata==10.2.0
 Jinja2==3.1.6
 jsonpatch==1.35
 jsonpointer==3.2.1
