@@ -56,7 +56,6 @@ NAV_ICONS = {"pdf": "pdf", "docs": "docs", "chat": "chat", "study": "study", "ge
              "audio": "audio", "settings": "settings"}
 SIDEBAR_W, SIDEBAR_COMPACT_W, COMPACT_BELOW = 232, 68, 1060
 PREBUILD = ("chat", "docs", "study", "audio", "edit", "gen", "settings")  # precarga por turnos
-# antes:     # «Ajustes» y «Generar imagen» pesan: se crean al abrirlas
 
 
 class StudioApp(_Base):
@@ -72,6 +71,7 @@ class StudioApp(_Base):
         self._closing = False
         self._resize_job = None
         self._tick_id = None
+        self._cover: ctk.CTkFrame | None = None
         self._prebuild_failed: set[str] = set()
         self.has_dnd = HAS_DND
         self.pages: dict[str, ctk.CTkFrame] = {}
@@ -104,7 +104,11 @@ class StudioApp(_Base):
         self.show("pdf")
         self.after(500, self._tick_status)
         self.after(250, self._apply_size)
-        self.after(1200, self._prebuild)
+        self._cover = ctk.CTkFrame(self.content, fg_color=BG, corner_radius=0)
+        ctk.CTkLabel(self._cover, text=t("common.loading"), font=font(14), text_color=MUTED).place(relx=0.5, rely=0.5, anchor="center")
+        self._cover.place(x=0, y=0, relwidth=1, relheight=1)      # tapa el contenido hasta que todas las paginas esten construidas
+        self._cover.lift()
+        self.after(30, self._prebuild)
         if not os.environ.get("LOCAL_AI_STUDIO_SKIP_FIRSTRUN"):        # las pruebas automáticas lo desactivan (no hay Ollama en la CI)
             self.after(1800, self._first_run_check)
         threading.Thread(target=storage.auto_prune, daemon=True).start()      # mantiene la caché por debajo de su tope
@@ -235,10 +239,13 @@ class StudioApp(_Base):
             return
         pending = [k for k in PREBUILD if k in PAGES and k not in self.pages and k not in self._prebuild_failed]
         if not pending:
+            if self._cover is not None:
+                self._cover.destroy()
+                self._cover = None
             return
         if self.manager.current_job is None and self.page(pending[0], quiet=True) is None:
             self._prebuild_failed.add(pending[0])
-        self.after(160, self._prebuild)
+        self.after(10, self._prebuild)
 
     def _build_status(self):
         bar = ctk.CTkFrame(self, fg_color="transparent", height=26)
