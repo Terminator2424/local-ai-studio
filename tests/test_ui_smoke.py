@@ -80,6 +80,12 @@ avisos.clear(); app.show("pdf"); app._first_run_check()
 assert not avisos and app.active == "pdf", "sin carencias no debe molestar"
 app_module.check_setup = original
 import local_ai_studio.core.i18n as i18n_module
+# el modo compacto depende del tamano de la pantalla (en la CI es pequena): se fija en modo normal para comprobar los textos
+import time as _t
+app._apply_size = lambda: None
+_fin = _t.monotonic() + 0.4
+while _t.monotonic() < _fin: app.update(); _t.sleep(0.02)
+app._set_compact(False); app.update()
 app._on_language('en'); app.update()
 assert i18n_module.current() == 'en' and app.nav['pdf'].cget('text').strip() == 'Summarize PDF', app.nav['pdf'].cget('text')
 app._on_language('es'); app.update()
