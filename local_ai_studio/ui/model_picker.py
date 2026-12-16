@@ -71,6 +71,14 @@ class ModelPicker(ctk.CTkFrame):
         else:
             self.note.configure(text=detail, text_color=MUTED)
 
+    def relabel(self) -> None:
+        """Vuelve a escribir los nombres del desplegable (al cambiar de idioma)."""
+        self._by_label = {model_label(m): m for m in self._models}
+        self.menu.configure(values=list(self._by_label))
+        if self._current:
+            self.menu.set(model_label(self._current))
+        self.refresh_note()
+
     def _on_pick(self, shown: str) -> None:
         self._current = self._by_label.get(shown, self._current)
         self.refresh_note()

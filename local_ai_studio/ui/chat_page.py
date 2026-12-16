@@ -100,6 +100,7 @@ class ChatPage(ctk.CTkFrame):
     def on_language(self):
         self._apply_texts()
         self.role_menu.configure(values=roles.display_names())
+        self.picker.relabel()
         self._sync_role()
         self._refresh_list()
         self._render_all()

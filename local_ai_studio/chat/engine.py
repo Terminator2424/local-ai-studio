@@ -67,13 +67,26 @@ MODEL_INFO = {
 CHAT_MODELS = {k: v[1] for k, v in MODEL_INFO.items()}
 TOOL_MODELS = {"qwen2.5:7b", "llama3.1:8b", "qwen2.5-coder:7b", "mistral:7b", "dolphin-mistral"}
 
+def _tr(model: str, part: str, fallback: str) -> str:
+    """Texto del modelo en el idioma activo (si falta, el original en español)."""
+    import re
+    from ..core.i18n import t
+    key = "model." + re.sub(r"[^a-z0-9]+", "_", model.lower()).strip("_") + "." + part
+    text = t(key)
+    return fallback if text == key else text
+
+
 def model_label(model: str) -> str:
     info = MODEL_INFO.get(model)
-    return f"{info[0]} — {info[1]}" if info else model
+    if not info:
+        return model
+    return f"{info[0]} — {_tr(model, 'tag', info[1])}"
 
 def model_detail(model: str) -> str:
     info = MODEL_INFO.get(model)
-    return info[2] if info else ""
+    if not info:
+        return ""
+    return _tr(model, "detail", info[2])
 
 EXTRA_PULLS = {"nomic-embed-text"}
 ALLOWED_PULLS = set(CHAT_MODELS) | EXTRA_PULLS
