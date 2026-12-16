@@ -13,7 +13,7 @@ SS = 4                      # sobremuestreo: se dibuja en grande y se reduce par
 
 COLORS = {
     "muted": ("#667085", "#9aa3b2"),
-    "accent": ("#d62839", "#ef4444"),
+    "accent": ("#3b5bdb", "#5c7cfa"),
     "text": ("#14171c", "#eceef3"),
     "white": ("#ffffff", "#ffffff"),
     "ok": ("#15803d", "#4ade80"),
@@ -182,7 +182,7 @@ def brand(size: int = 34) -> ctk.CTkImage:
     px = size * 4
     img = Image.new("RGBA", (px, px), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle((0, 0, px - 1, px - 1), radius=round(px * 0.26), fill="#d62839")
+    d.rounded_rectangle((0, 0, px - 1, px - 1), radius=round(px * 0.26), fill="#3b5bdb")
     d.text((px / 2, px / 2), "AI", font=_font(round(px * 0.46)), fill="#ffffff", anchor="mm")
     small = img.resize((size * 2, size * 2), Image.Resampling.LANCZOS)
     return ctk.CTkImage(light_image=small, dark_image=small, size=(size, size))
