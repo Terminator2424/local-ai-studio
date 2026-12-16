@@ -8,10 +8,10 @@ Asistente de IA **100 % local** para Windows: resume PDFs con fórmulas y códig
 documentos **citando la página**, conversa, ayuda a estudiar, genera y edita imágenes, y puede ejecutar acciones sencillas en tu PC
 **solo con tu permiso**. Nada de lo que escribes ni de tus documentos sale del equipo: sin nube, sin cuentas, sin telemetría.
 
-![Python 3.12](https://img.shields.io/badge/python-3.12-blue) ![Windows](https://img.shields.io/badge/plataforma-Windows%2010%2F11-lightgrey) ![Licencia MIT](https://img.shields.io/badge/licencia-MIT-green) ![100 % local](https://img.shields.io/badge/IA-100%20%25%20local-d62839) 
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue) ![Windows](https://img.shields.io/badge/plataforma-Windows%2010%2F11-lightgrey) ![Licencia MIT](https://img.shields.io/badge/licencia-MIT-green) ![100 % local](https://img.shields.io/badge/IA-100%20%25%20local-3b5bdb) 
 
 Pensado para una GPU de 8 GB (RTX 4060) y 16 GB de RAM, pero se adapta al hardware que detecta. Interfaz simple: fondo blanco,
-modo oscuro opcional, acento rojo.
+modo oscuro opcional, acento azul, en español y en inglés.
 
 <p align="center">
   <img src="docs/img/demo.gif" width="92%" alt="Demostración: resumir un PDF y preguntarle con la página citada">

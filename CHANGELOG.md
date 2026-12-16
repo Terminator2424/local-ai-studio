@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versionado semántico.
 
+## [1.2.0] — 2026-12-15
+
+### Cambiado
+- **Interfaz rehecha**: sistema de diseño común (`ui/theme.py`, `ui/widgets.py`, `ui/icons.py`) con acento azul, tarjetas, cabecera de página, estados vacíos con icono y botones con una sola acción principal por pantalla. Sin emojis ni glifos decorativos: iconos de línea.
+- Las ocho páginas comparten esqueleto y se adaptan a ventanas pequeñas (paneles con scroll propio, textos que se ajustan al ancho y botón principal siempre visible).
+- Cambiar de pestaña es instantáneo: las páginas se construyen al arrancar, tras una cubierta «Cargando…», y se muestran con `tkraise()`. El Chat carga numpy, sounddevice, pyttsx3 y Whisper solo al grabar o escuchar.
+
+### Añadido
+- **Español e inglés** en toda la interfaz (`core/i18n.py`, `core/locales/`), con selector en el menú lateral y en Ajustes; incluye roles, descripciones de modelos, permisos del asistente y «Primeros pasos». Una prueba exige que ambos idiomas tengan las mismas claves y variables.
+- Menú lateral con iconos, indicador de página activa y modo compacto en ventanas estrechas.
+
+### Corregido
+- Cabecera de página: el marco de acciones vacío medía 200 px y separaba el título del subtítulo.
+- Hilos de Chat: el registro de permisos y el dictado ya no tocan Tk desde un hilo de trabajo.
 ## [1.1.0] — 2026-12-10
 
 ### Añadido
