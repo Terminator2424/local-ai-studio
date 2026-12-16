@@ -6,6 +6,7 @@ from collections.abc import Callable
 import customtkinter as ctk
 
 from ..chat.engine import MODEL_INFO, model_detail, model_label
+from ..core.i18n import t
 from .theme import MUTED, WARN, label, option_menu
 
 
@@ -61,12 +62,12 @@ class ModelPicker(ctk.CTkFrame):
     def refresh_note(self, missing: bool | None = None) -> None:
         """Actualiza el detalle. `missing` lo decide quien conoce los modelos instalados (así no se consulta a Ollama aquí)."""
         if not self._current:
-            self.note.configure(text="No hay modelos válidos disponibles.", text_color=WARN)
+            self.note.configure(text=t("picker.none"), text_color=WARN)
             return
 
         detail = model_detail(self._current)
         if missing:
-            self.note.configure(text=f"{detail}\nNo instalado: se descargará al usarlo.", text_color=WARN)
+            self.note.configure(text=f"{detail}\n{t('picker.missing')}", text_color=WARN)
         else:
             self.note.configure(text=detail, text_color=MUTED)
 

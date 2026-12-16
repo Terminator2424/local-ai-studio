@@ -99,6 +99,8 @@ class ChatPage(ctk.CTkFrame):
 
     def on_language(self):
         self._apply_texts()
+        self.role_menu.configure(values=roles.display_names())
+        self._sync_role()
         self._refresh_list()
         self._render_all()
 
@@ -228,8 +230,8 @@ class ChatPage(ctk.CTkFrame):
         self.picker = ModelPicker(head, list(CHAT_MODELS), self.prefs["model"], self._on_model, width=240, wrap=240)
         self.picker.grid(row=0, column=0, sticky="nw")
         self.model_var = self.picker.var
-        self.role_var = ctk.StringVar(value=roles.DEFAULT_ROLE)
-        self.role_menu = option_menu(head, roles.role_names(), self.role_var, self._on_role, width=160)
+        self.role_var = ctk.StringVar(value=roles.display(roles.DEFAULT_ROLE))
+        self.role_menu = option_menu(head, roles.display_names(), self.role_var, self._on_role, width=160)
         self.role_menu.grid(row=0, column=1, sticky="nw", padx=(10, 0))
         actions = ctk.CTkFrame(head, fg_color="transparent")
         actions.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(8, 0))
@@ -361,10 +363,11 @@ class ChatPage(ctk.CTkFrame):
 
     def _sync_role(self):
         role = roles.role_for(self.system_box.get("1.0", "end"))
-        self.role_var.set(role)
+        self.role_var.set(roles.display(role))
         self.role_note.configure(text=roles.describe(role))
 
     def _on_role(self, role: str):
+        role = roles.id_for_display(role)
         prompt = roles.prompt_for(role)
         if prompt is not None:
             self._set_system(prompt)

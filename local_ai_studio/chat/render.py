@@ -10,7 +10,21 @@ from functools import lru_cache
 
 from ..core.mdview import THEMES, _css, md_to_html
 
-ROLE_NAMES = {"user": "Tú", "assistant": "Asistente", "system": "Sistema"}
+class _RoleNames:
+    """Quien habla en cada mensaje, en el idioma activo."""
+
+    @staticmethod
+    def get(key: str, default: str | None = None) -> str:
+        from ..core.i18n import t
+        if key in ("user", "assistant", "system"):
+            return t(f"chat.role_{key}")
+        return default if default is not None else key
+
+    def __getitem__(self, key: str) -> str:
+        return self.get(key)
+
+
+ROLE_NAMES = _RoleNames()
 
 
 def chat_css(theme: str, font: str) -> str:
@@ -47,7 +61,8 @@ def message_html(role: str, content: str, theme: str, font: str, *, formulas: bo
     att = ""
     if images:
         names = ", ".join(i.replace("\\", "/").rsplit("/", 1)[-1] for i in images)
-        att = f"<div class='attach'>Imagen: {_esc(names)}</div>"
+        from ..core.i18n import t
+        att = f"<div class='attach'>{_esc(t('chat.render_image'))}: {_esc(names)}</div>"
     ident = f" id='{element_id}'" if element_id else ""
     return f"<div class='msg {cls}'><div class='who'>{who}</div>{att}<div{ident}>{_body(content, theme, font, formulas)}</div></div>"
 
