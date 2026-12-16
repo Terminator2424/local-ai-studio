@@ -83,12 +83,12 @@ class PageHeader(ctk.CTkFrame):
     def __init__(self, master, title: str = "", subtitle: str = "", **kw):
         super().__init__(master, fg_color="transparent", **kw)
         self.grid_columnconfigure(0, weight=1)
-        self.title_lbl = ctk.CTkLabel(self, text=title, font=font(24, "bold"), text_color=TEXT, anchor="w")
+        self.title_lbl = ctk.CTkLabel(self, text=title, font=font(30, "bold"), text_color=TEXT, anchor="w")
         self.title_lbl.grid(row=0, column=0, sticky="w")
-        self.sub_lbl = ctk.CTkLabel(self, text=subtitle, font=font(13), text_color=MUTED, anchor="w", justify="left")
-        self.sub_lbl.grid(row=1, column=0, sticky="ew", pady=(2, 0))
+        self.sub_lbl = ctk.CTkLabel(self, text=subtitle, font=font(14), text_color=MUTED, anchor="w", justify="left")
+        self.sub_lbl.grid(row=1, column=0, sticky="ew", pady=(4, 0))
         autowrap(self.sub_lbl, self, pad=16)
-        self.actions = ctk.CTkFrame(self, fg_color="transparent")
+        self.actions = ctk.CTkFrame(self, fg_color="transparent", width=0, height=0)
         self.actions.grid(row=0, column=1, rowspan=2, sticky="e")
 
     def set_texts(self, title: str, subtitle: str = "") -> None:
