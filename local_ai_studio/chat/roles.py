@@ -37,10 +37,27 @@ ROLES: dict[str, tuple[str, str]] = {
         "fuente, indícalo con [FALTA FUENTE]."),
 }
 DEFAULT_ROLE = "Asistente general"
+SLUGS = {"Asistente general": "general", "Tutor de ingeniería": "tutor", "Programador": "coder",
+         "Seguridad (defensiva)": "security", "Redactor académico": "writer", CUSTOM: "custom"}
 
 
 def role_names() -> list[str]:
     return [*ROLES, CUSTOM]
+
+
+def display(role: str) -> str:
+    """Nombre del rol en el idioma de la interfaz."""
+    from ..core.i18n import t
+    return t(f"role.{SLUGS.get(role, 'custom')}.name")
+
+
+def display_names() -> list[str]:
+    return [display(r) for r in role_names()]
+
+
+def id_for_display(shown: str) -> str:
+    """El id interno del rol a partir del nombre mostrado (o el mismo texto si ya es un id)."""
+    return next((r for r in role_names() if display(r) == shown), shown)
 
 
 def prompt_for(role: str) -> str | None:
@@ -55,4 +72,5 @@ def role_for(prompt: str) -> str:
 
 
 def describe(role: str) -> str:
-    return ROLES[role][0] if role in ROLES else "Escribe tu propio system prompt."
+    from ..core.i18n import t
+    return t(f"role.{SLUGS.get(role, 'custom')}.desc")

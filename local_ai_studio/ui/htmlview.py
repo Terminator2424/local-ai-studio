@@ -7,6 +7,7 @@ import threading
 
 import customtkinter as ctk
 
+from ..core.i18n import t
 from ..core.mdview import md_to_html
 from .theme import BORDER, FONT, SURFACE, TEXT, font
 
@@ -20,10 +21,12 @@ log = logging.getLogger(__name__)
 
 
 class MdView(ctk.CTkFrame):
-    def __init__(self, master, app, placeholder: str = ""):
+    def __init__(self, master, app, placeholder: str = "", placeholder_key: str = ""):
         super().__init__(master, fg_color=SURFACE, corner_radius=12, border_width=1, border_color=BORDER)
         self.app = app
         self.placeholder = placeholder
+        self.placeholder_key = placeholder_key
+        self._ph_last = ""
         self.md = ""
         self._token = 0
         self.q: queue.Queue = queue.Queue()
@@ -40,7 +43,7 @@ class MdView(ctk.CTkFrame):
         if self.web is None:
             self.text.grid(row=0, column=0, sticky="nsew")
         self.after(120, self._poll)
-        self.show(placeholder)
+        self.show(self._ph())
 
     @property
     def theme(self) -> str:
@@ -74,6 +77,15 @@ class MdView(ctk.CTkFrame):
                 log.warning("No se pudieron dibujar las fórmulas: %s", exc)
         if "$" in md or "\\[" in md:
             threading.Thread(target=work, daemon=True).start()
+
+    def _ph(self) -> str:
+        self._ph_last = t(self.placeholder_key) if self.placeholder_key else self.placeholder
+        return self._ph_last
+
+    def on_language(self):
+        """Si se está mostrando el texto de ayuda inicial, lo vuelve a escribir en el idioma nuevo."""
+        if self.placeholder_key and self.md == self._ph_last:
+            self.show(self._ph())
 
     def on_theme(self):
         self.show(self.md)

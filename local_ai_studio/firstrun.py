@@ -9,6 +9,7 @@ import importlib.util
 from dataclasses import dataclass
 
 from .chat.engine import CHAT_MODELS, DEFAULT_MODEL, is_vision
+from .core.i18n import t
 from .core.ollama_client import get_client
 
 VISION_MODEL = "qwen2.5vl:7b"
@@ -22,6 +23,7 @@ class Step:
     detail: str          # qué se encontró
     fix: str = ""        # qué hacer si no está bien
     essential: bool = False
+    keys: tuple = ()     # (clave del título, clave del detalle, variables, clave del arreglo): se traducen al mostrar
 
 
 def _has(installed: set[str], name: str) -> bool:
@@ -38,33 +40,35 @@ def check_setup(cfg: dict, torch: dict | None = None, installed: set[str] | None
         except Exception:
             installed = None
     if installed is None:
-        steps.append(Step("Ollama", False, "no responde en 127.0.0.1:11434",
-                          "Instala Ollama desde https://ollama.com y ábrelo (debe quedar en la bandeja del sistema).", True))
+        steps.append(Step(t("fr.ollama"), False, t("fr.ollama_down"), t("fr.ollama_down_fix"), True,
+                          ("fr.ollama", "fr.ollama_down", {}, "fr.ollama_down_fix")))
         installed = set()
     else:
-        steps.append(Step("Ollama", True, f"responde · {len(installed)} modelo(s) instalado(s)", essential=True))
+        steps.append(Step(t("fr.ollama"), True, t("fr.ollama_ok", n=len(installed)), essential=True,
+                          keys=("fr.ollama", "fr.ollama_ok", {"n": len(installed)}, "")))
 
     chat_models = [m for m in CHAT_MODELS if not is_vision(m) and _has(installed, m)]
-    steps.append(Step("Modelo de chat", bool(chat_models),
-                      ", ".join(chat_models) if chat_models else "ninguno instalado",
-                      f"En una terminal: ollama pull {DEFAULT_MODEL}", True))
-    steps.append(Step("Modelo de visión (PDF con fórmulas o escaneados)", _has(installed, VISION_MODEL),
-                      VISION_MODEL if _has(installed, VISION_MODEL) else "no instalado",
-                      f"En una terminal: ollama pull {VISION_MODEL}"))
-    steps.append(Step("Búsqueda por sentido (Documentos)", _has(installed, EMBED_MODEL),
-                      EMBED_MODEL if _has(installed, EMBED_MODEL) else "no instalado: se usa solo búsqueda por palabras",
-                      f"En una terminal: ollama pull {EMBED_MODEL}"))
+    steps.append(Step(t("fr.chat"), bool(chat_models), ", ".join(chat_models) if chat_models else t("fr.none"),
+                      t("fr.pull_fix", model=DEFAULT_MODEL), True,
+                      ("fr.chat", "" if chat_models else "fr.none", {"raw": ", ".join(chat_models)}, "fr.pull_fix", {"model": DEFAULT_MODEL})))
+    has_v = _has(installed, VISION_MODEL)
+    steps.append(Step(t("fr.vision"), has_v, VISION_MODEL if has_v else t("fr.not_installed"),
+                      t("fr.pull_fix", model=VISION_MODEL),
+                      keys=("fr.vision", "" if has_v else "fr.not_installed", {"raw": VISION_MODEL}, "fr.pull_fix", {"model": VISION_MODEL})))
+    has_e = _has(installed, EMBED_MODEL)
+    steps.append(Step(t("fr.embed"), has_e, EMBED_MODEL if has_e else t("fr.embed_missing"),
+                      t("fr.pull_fix", model=EMBED_MODEL),
+                      keys=("fr.embed", "" if has_e else "fr.embed_missing", {"raw": EMBED_MODEL}, "fr.pull_fix", {"model": EMBED_MODEL})))
 
     if torch is not None and "error" not in torch:
         ok = bool(torch.get("cuda"))
-        steps.append(Step("PyTorch con CUDA (generar imágenes)", ok,
-                          f"PyTorch {torch.get('version')} · " + ("CUDA activo" if ok else "SIN CUDA: iría por CPU"),
-                          "Instala la build CUDA: python -m pip install torch --index-url https://download.pytorch.org/whl/cu128"))
+        dk = "fr.torch_cuda_ok" if ok else "fr.torch_cuda_no"
+        steps.append(Step(t("fr.torch_cuda"), ok, t(dk, version=torch.get("version")), t("fr.torch_cuda_fix"),
+                          keys=("fr.torch_cuda", dk, {"version": torch.get("version")}, "fr.torch_cuda_fix")))
     else:
         present = importlib.util.find_spec("torch") is not None
-        steps.append(Step("PyTorch (generar imágenes)", present,
-                          "instalado (Ajustes comprueba si tiene CUDA)" if present else "no instalado: no se podrán generar imágenes",
-                          "Mira requirements-images.txt (PyTorch con CUDA y después diffusers)."))
+        dk = "fr.torch_present" if present else "fr.torch_absent"
+        steps.append(Step(t("fr.torch"), present, t(dk), t("fr.torch_fix"), keys=("fr.torch", dk, {}, "fr.torch_fix")))
     return steps
 
 
@@ -72,10 +76,22 @@ def essentials_missing(steps: list[Step]) -> list[Step]:
     return [s for s in steps if s.essential and not s.ok]
 
 
+def _resolve(s: Step) -> tuple[str, str, str]:
+    """Título, detalle y arreglo en el idioma activo (los pasos se calculan una vez y se muestran en cualquier idioma)."""
+    if not s.keys:
+        return s.title, s.detail, s.fix
+    title_k, detail_k, vars_, fix_k, *rest = (*s.keys, {}) if len(s.keys) == 4 else s.keys
+    fix_vars = rest[0] if rest else {}
+    raw = vars_.get("raw") if isinstance(vars_, dict) else None
+    detail = (raw if not detail_k and raw else t(detail_k, **{k: v for k, v in vars_.items() if k != "raw"})) if (detail_k or raw) else s.detail
+    return t(title_k), detail, (t(fix_k, **fix_vars) if fix_k else s.fix)
+
+
 def format_steps(steps: list[Step]) -> str:
     lines = []
     for s in steps:
-        lines.append(f"{'✔' if s.ok else '✖' if s.essential else '○'} {s.title}: {s.detail}")
-        if not s.ok and s.fix:
-            lines.append(f"    → {s.fix}")
+        title, detail, fix = _resolve(s)
+        lines.append(f"{'[OK]' if s.ok else '[!]' if s.essential else '[ ]'} {title}: {detail}")
+        if not s.ok and fix:
+            lines.append(f"    -> {fix}")
     return "\n".join(lines)

@@ -40,6 +40,17 @@ class TestAudio(unittest.TestCase):
             self.assertIn("snapshot_download", str(ctx.exception))
             self.assertIn(str(ruta), str(ctx.exception))
 
+    def test_codigo_de_estado(self):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = Path(d) / "x" / "y"
+            with mock.patch("local_ai_studio.audio.transcriber.importlib.util.find_spec", return_value=object()):
+                self.assertEqual(tr.AudioTranscriber(model_size=str(ruta)).status_code(), "no_model")
+                self.assertEqual(tr.AudioTranscriber(model_size=d).status_code(), "ok")
+            with mock.patch("local_ai_studio.audio.transcriber.importlib.util.find_spec", return_value=None):
+                self.assertEqual(tr.AudioTranscriber(model_size=d).status_code(), "no_lib")
+                with mock.patch.object(tr.sys, "frozen", True, create=True):
+                    self.assertEqual(tr.AudioTranscriber(model_size=d).status_code(), "frozen")
+
     def test_comando_de_descarga(self):
         cmd = tr.download_command("C:\\datos\\modelo")
         self.assertIn("Systran/faster-whisper-small", cmd)

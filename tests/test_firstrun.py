@@ -62,11 +62,11 @@ class TestComprobaciones(unittest.TestCase):
 
     def test_el_texto_marca_cada_estado(self):
         text = firstrun.format_steps(firstrun.check_setup(CFG, torch=CUDA, installed={"llama3.1:8b"}))
-        self.assertIn("✔ Ollama", text)
-        self.assertIn("○ Modelo de visión", text)               # opcional que falta: círculo, no cruz
-        self.assertIn("    → En una terminal: ollama pull qwen2.5vl:7b", text)
+        self.assertIn("[OK] Ollama", text)
+        self.assertIn("[ ] Modelo de visión", text)               # opcional que falta: círculo, no cruz
+        self.assertIn("    -> En una terminal: ollama pull qwen2.5vl:7b", text)
         text2 = firstrun.format_steps(firstrun.check_setup(CFG, torch=CUDA, installed=set()))
-        self.assertIn("✖ Modelo de chat", text2)                # imprescindible que falta: cruz
+        self.assertIn("[!] Modelo de chat", text2)                # imprescindible que falta: cruz
 
 
 class TestDoctor(unittest.TestCase):

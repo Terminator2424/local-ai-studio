@@ -30,7 +30,7 @@ otra dependencia, se discute aquí primero.
 
 | Paquete | Responsabilidad | Piezas principales |
 |---|---|---|
-| `core/` | Base común, sin conocer al resto | `paths` (rutas y `LOCAL_AI_STUDIO_HOME`), `config` (YAML con valores por defecto), `ollama_client` (loopback, cliente compartido, reintentos), `netguard` (barrera de red), `model_manager` (VRAM), `hardware_detector`, `storage` (uso de disco y poda), `cache`, `mdview` + `latex_text` (Markdown y LaTeX seguros), `docx_export`, `pdf_export`, `textutil`, `logsetup`, `errors`, `model_catalog` (paquetes de modelos y espacio en disco) |
+| `core/` | Base común, sin conocer al resto | `paths` (rutas y `LOCAL_AI_STUDIO_HOME`), `config` (YAML con valores por defecto), `ollama_client` (loopback, cliente compartido, reintentos), `netguard` (barrera de red), `model_manager` (VRAM), `hardware_detector`, `storage` (uso de disco y poda), `cache`, `mdview` + `latex_text` (Markdown y LaTeX seguros), `docx_export`, `pdf_export`, `textutil`, `logsetup`, `errors`, `model_catalog` (paquetes de modelos y espacio en disco), `i18n` y `locales/` (idioma es/en) |
 | `pdf/` | De PDF a Markdown fiel y verificado | `extractor` (texto, pdfplumber, visión), `layout` (tablas y columnas), `mathgeom` (fórmulas desde glifos), `symcheck` (sympy), `verify` (cifras, cadenas, código), `cleaner`, `chunking`, `scrub`, `summarizer` (orquestador), `vision`, `mathocr` (opcional) |
 | `chat/` | Conversación | `engine` (streaming, modelos, descargas con lista cerrada), `store` (SQLite + preferencias), `roles`, `render` (HTML seguro) |
 | `agent/` | Acciones en el PC con permiso | `policy` (rutas), `tools` (8 herramientas), `loop` (bucle, permisos, auditoría), `sandbox` (Python aislado) |
@@ -38,7 +38,13 @@ otra dependencia, se discute aquí primero.
 | `study/` | Material de estudio | `tasks` (prompts y validación de JSON), `check` (✓ ✗ ⚠ por igualdad) |
 | `audio/` | Transcripción local de audio y vídeo; depende solo de `core` | `transcriber` (faster-whisper), `models` (descarga verificada de Whisper) |
 | `images/` | Imágenes | `models` (descarga verificada), `generate` (diffusers), `edit` (Pillow), `clipboard` |
-| `ui/` | Ventana y páginas | `app`, una página por sección, `model_picker`, `confirm_dialog`, `htmlview`, `theme` |
+| `ui/` | Ventana y páginas | `app`, una página por sección, `model_picker`, `confirm_dialog`, `htmlview`, `theme` (paleta), `widgets` (componentes), `icons` (iconos de línea) |
+
+## Interfaz: diseño e idioma
+
+- **Diseño**: ui/theme.py define la paleta por capas (BG, SURFACE, SUNKEN...) y el acento; ui/widgets.py, los componentes (Card, PageHeader, DropZone, EmptyState, utton, utowrap); ui/icons.py, los iconos de línea. Cambiar un valor en 	heme.py cambia toda la aplicación.
+- **Idioma**: todo texto visible sale de `t("clave", variable=valor)` (core/i18n.py) y vive en core/locales/es.py y en.py. 	ests/test_i18n.py falla si falta una clave, si sobra, si cambian las variables, si hay emojis o si el código usa una clave inexistente. Cada página implementa `on_language()` para repintarse al cambiar de idioma.
+- **Páginas**: se construyen todas al arrancar, por turnos y tras una cubierta de carga, y se muestran con `tkraise()` (sin volver a dibujar).
 
 ## Hilos: la interfaz nunca se bloquea
 
@@ -124,7 +130,7 @@ Todo cuelga de `BASE_DIR` (la carpeta del proyecto, o junto al `.exe`, o `LOCAL_
   ~2 s; con la IP directa la pestaña «Documentos» pasó de 10 s a 0,4 s.
 - **Un cliente HTTP compartido** para Ollama (crear uno cuesta ~0,3 s).
 - **SQLite en lugar de un servidor**: chats e índice son archivos; FTS5 aporta BM25 sin dependencias.
-- **Páginas de la interfaz se crean al abrirse**: arranque rápido, y un módulo opcional que falte (torch) no impide usar el resto.
+- **Páginas de la interfaz se construyen por turnos al arrancar** y se muestran con `tkraise()`: cambiar de pestaña no cuesta nada, y si una página falla (por ejemplo un módulo opcional como torch) las demás siguen funcionando.
 - **La aplicación nunca instala paquetes**: avisa y muestra el comando. Una instalación silenciosa sería una vía de ataque.
 - **Tests sin Ollama ni GPU**: el cliente se simula; la interfaz se prueba abriendo la ventana real en un proceso aparte con datos temporales.
 
@@ -135,5 +141,5 @@ Todo cuelga de `BASE_DIR` (la carpeta del proyecto, o junto al `.exe`, o `LOCAL_
 - **Un modelo de chat**: una entrada en `MODEL_INFO` (`chat/engine.py`). Entra solo en la lista cerrada de descargas
   (`ALLOWED_PULLS`) y en el selector con su descripción.
 - **Un rol del chat**: una entrada en `ROLES` (`chat/roles.py`) con la misma exigencia de fidelidad.
-- **Una página**: una clase en `ui/` y una línea en `PAGES` (`ui/app.py`); `shutdown()` cancela su hilo y cierra sus recursos.
+- **Una página**: una clase en `ui/` y una línea en `PAGES` (`ui/app.py`); `shutdown()` cancela su hilo y cierra sus recursos; `on_language()` repinta los textos. Sus textos van en `core/locales/es.py` y `en.py` con las mismas claves.
 - **Un paquete nuevo**: añádelo a `PERMITIDO` en `tests/test_arquitectura.py` y a la tabla de arriba.

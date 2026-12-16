@@ -13,14 +13,15 @@ from tkinter import messagebox
 
 import customtkinter as ctk
 
-from ..core import hardware_detector, netguard, storage
+from ..core import hardware_detector, i18n, netguard, storage
 from ..core.config import load_config
 from ..core.logsetup import setup_logging
 from ..core.model_manager import get_manager
 from ..core.ollama_client import close_clients
 from ..firstrun import check_setup, essentials_missing
-from . import theme
-from .theme import ACCENT, BG, BORDER, MUTED, SURFACE, TEXT, font
+from ..core.i18n import t
+from . import icons, theme
+from .theme import ACCENT, ACCENT_H, BG, HOVER, MUTED, SELECTED, SIDEBAR, SUNKEN, TEXT, font
 
 try:  # arrastrar y soltar (opcional)
     from tkinterdnd2 import DND_FILES, TkinterDnD
@@ -51,6 +52,12 @@ PAGES = {
 }
 
 
+NAV_ICONS = {"pdf": "pdf", "docs": "docs", "chat": "chat", "study": "study", "gen": "gen", "edit": "edit",
+             "audio": "audio", "settings": "settings"}
+SIDEBAR_W, SIDEBAR_COMPACT_W, COMPACT_BELOW = 232, 68, 1060
+PREBUILD = ("chat", "docs", "study", "audio", "edit", "gen", "settings")  # precarga por turnos
+
+
 class StudioApp(_Base):
     def __init__(self):
         super().__init__()
@@ -58,7 +65,14 @@ class StudioApp(_Base):
         netguard.install()          # nada de lo que ejecute esta ventana puede salir del equipo
         self.cfg = load_config()
         self.manager = get_manager(self.cfg)
+        i18n.load()
         self.dark = theme.load_dark()
+        self._compact = False
+        self._closing = False
+        self._resize_job = None
+        self._tick_id = None
+        self._cover: ctk.CTkFrame | None = None
+        self._prebuild_failed: set[str] = set()
         self.has_dnd = HAS_DND
         self.pages: dict[str, ctk.CTkFrame] = {}
         self.active: str | None = None
@@ -71,9 +85,10 @@ class StudioApp(_Base):
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         sc = ctk.ScalingTracker.get_window_scaling(self)
         self.geometry(f"{min(1320, int(sw * 0.92 / sc))}x{min(780, int((sh - 120) * 0.9 / sc))}")
-        self.minsize(1000, 640)
+        self.minsize(860, 600)
         self.configure(fg_color=BG)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.bind("<Configure>", self._on_resize, add="+")
         for key, name in (("<Control-o>", "open"), ("<Control-s>", "save"), ("<Control-Return>", "run")):
             self.bind(key, lambda e, n=name: self._shortcut(n))
 
@@ -81,49 +96,160 @@ class StudioApp(_Base):
         self.grid_rowconfigure(0, weight=1)
         self._build_sidebar()
         self.content = ctk.CTkFrame(self, fg_color="transparent")
-        self.content.grid(row=0, column=1, sticky="nsew", padx=(18, 22), pady=(16, 6))
+        self.content.grid(row=0, column=1, sticky="nsew", padx=(24, 24), pady=(22, 6))
         self.content.grid_columnconfigure(0, weight=1)
         self.content.grid_rowconfigure(0, weight=1)
         self._build_status()
         self._setup_dnd()
         self.show("pdf")
         self.after(500, self._tick_status)
+        self.after(250, self._apply_size)
+        self._cover = ctk.CTkFrame(self.content, fg_color=BG, corner_radius=0)
+        ctk.CTkLabel(self._cover, text=t("common.loading"), font=font(14), text_color=MUTED).place(relx=0.5, rely=0.5, anchor="center")
+        self._cover.place(x=0, y=0, relwidth=1, relheight=1)      # tapa el contenido hasta que todas las paginas esten construidas
+        self._cover.lift()
+        self.after(30, self._prebuild)
         if not os.environ.get("LOCAL_AI_STUDIO_SKIP_FIRSTRUN"):        # las pruebas automáticas lo desactivan (no hay Ollama en la CI)
             self.after(1800, self._first_run_check)
         threading.Thread(target=storage.auto_prune, daemon=True).start()      # mantiene la caché por debajo de su tope
 
     # ----------------------------------------------------------------- menú
     def _build_sidebar(self):
-        side = ctk.CTkFrame(self, width=200, corner_radius=0, fg_color=SURFACE, border_width=0)
-        side.grid(row=0, column=0, rowspan=2, sticky="nsw")
-        side.grid_propagate(False)
-        ctk.CTkLabel(side, text="Local AI Studio", font=font(17, "bold"), text_color=TEXT).pack(anchor="w", padx=20, pady=(22, 2))
-        ctk.CTkLabel(side, text="100 % en tu equipo", font=font(11), text_color=MUTED).pack(anchor="w", padx=20, pady=(0, 20))
-        self.nav: dict[str, ctk.CTkButton] = {}
-        for key, (text, _, _) in PAGES.items():
-            b = ctk.CTkButton(side, text=text, anchor="w", height=38, corner_radius=8, fg_color="transparent",
-                              hover_color=BORDER, text_color=TEXT, font=font(14), command=lambda k=key: self.show(k))
-            b.pack(fill="x", padx=12, pady=2)
-            self.nav[key] = b
+        self.side = ctk.CTkFrame(self, width=SIDEBAR_W, corner_radius=0, fg_color=SIDEBAR, border_width=0)
+        self.side.grid(row=0, column=0, rowspan=2, sticky="nsw")
+        self.side.pack_propagate(False)
+        self.side.grid_propagate(False)
 
-        self.dark_switch = ctk.CTkSwitch(side, text="Modo oscuro", command=self._toggle_dark, progress_color=ACCENT,
-                                         font=font(12), text_color=MUTED)
-        self.dark_switch.pack(side="bottom", anchor="w", padx=20, pady=20)
+        brand = ctk.CTkFrame(self.side, fg_color="transparent")
+        brand.pack(fill="x", padx=16, pady=(22, 18))
+        ctk.CTkLabel(brand, text="", image=icons.brand(34)).pack(side="left")
+        self.brand_text = ctk.CTkFrame(brand, fg_color="transparent")
+        self.brand_text.pack(side="left", padx=(10, 0))
+        self.brand_name = ctk.CTkLabel(self.brand_text, text=t("app.name"), font=font(15, "bold"), text_color=TEXT, anchor="w")
+        self.brand_name.pack(anchor="w")
+        self.brand_tag = ctk.CTkLabel(self.brand_text, text=t("brand.tagline"), font=font(11), text_color=MUTED, anchor="w")
+        self.brand_tag.pack(anchor="w")
+
+        self.nav: dict[str, ctk.CTkButton] = {}
+        self.nav_bars: dict[str, ctk.CTkFrame] = {}
+        for key in PAGES:
+            row = ctk.CTkFrame(self.side, fg_color="transparent")
+            row.pack(fill="x", padx=(8, 10), pady=1)
+            bar = ctk.CTkFrame(row, width=3, height=20, corner_radius=2, fg_color="transparent")
+            bar.pack(side="left", padx=(0, 5))
+            btn = ctk.CTkButton(row, text=self._nav_text(key), image=icons.icon(NAV_ICONS[key], "muted"), compound="left",
+                                anchor="w", height=40, corner_radius=10, fg_color="transparent", hover_color=HOVER,
+                                text_color=MUTED, font=font(14), command=lambda k=key: self.show(k))
+            btn.pack(side="left", fill="x", expand=True)
+            self.nav[key] = btn
+            self.nav_bars[key] = bar
+
+        foot = ctk.CTkFrame(self.side, fg_color="transparent")
+        foot.pack(side="bottom", fill="x", padx=12, pady=(0, 16))
+        self.btn_free_vram = ctk.CTkButton(foot, text=self._side_text("side.free_vram"), image=icons.icon("chip", "muted", 18),
+                                           compound="left", anchor="w", height=34, corner_radius=8, fg_color="transparent",
+                                           hover_color=HOVER, text_color=MUTED, font=font(13), command=self._free_vram)
+        self.btn_free_vram.pack(fill="x", pady=(0, 8))
+        langs = ctk.CTkFrame(foot, fg_color="transparent")
+        langs.pack(fill="x", pady=(0, 10))
+        self.lang_btns: dict[str, ctk.CTkButton] = {}
+        for code in i18n.LANGUAGES:
+            b = ctk.CTkButton(langs, text=code.upper(), width=52, height=28, corner_radius=8, font=font(12, "bold"),
+                              command=lambda c=code: self._on_language(c))
+            b.pack(side="left", padx=(0, 3))
+            self.lang_btns[code] = b
+        self._refresh_lang()
+        self.dark_switch = ctk.CTkSwitch(foot, text=self._side_text("side.dark_mode"), command=self._toggle_dark,
+                                         progress_color=ACCENT, font=font(12), text_color=MUTED)
+        self.dark_switch.pack(anchor="w", padx=4)
         if self.dark:
             self.dark_switch.select()
 
-        # --- BOTÓN DE LIBERAR VRAM (Acceso rápido) ---
-        self.btn_free_vram = ctk.CTkButton(
-            side, text="🧹 Liberar VRAM", command=self._free_vram,
-            fg_color="transparent", hover_color=BORDER, text_color=MUTED,
-            anchor="w", font=font(12)
-        )
-        self.btn_free_vram.pack(side="bottom", fill="x", padx=12, pady=(0, 10))
-        # ---------------------------------------------
+    def _nav_text(self, key: str) -> str:
+        return "" if self._compact else "  " + t(f"nav.{key}")
+
+    def _side_text(self, key: str) -> str:
+        return "" if self._compact else "  " + t(key)
+
+    def _highlight(self, key: str):
+        """Resalta la página activa en el menú: tinte, icono de acento y barra lateral."""
+        for k, b in self.nav.items():
+            on = k == key
+            b.configure(fg_color=SELECTED if on else "transparent", text_color=TEXT if on else MUTED,
+                        font=font(14, "bold" if on else "normal"), image=icons.icon(NAV_ICONS[k], "accent" if on else "muted"))
+            self.nav_bars[k].configure(fg_color=ACCENT if on else "transparent")
+
+    def _refresh_lang(self):
+        for code, b in self.lang_btns.items():
+            on = code == i18n.current()
+            b.configure(fg_color=ACCENT if on else SUNKEN, hover_color=ACCENT_H if on else HOVER,
+                        text_color="#ffffff" if on else MUTED)
+
+    def _on_language(self, code: str):
+        if code == i18n.current():
+            return
+        i18n.set_language(code)
+        self._retranslate()
+
+    def _retranslate(self):
+        """Repinta los textos de la ventana principal y avisa a las páginas que sepan cambiar de idioma."""
+        self.brand_name.configure(text=t("app.name"))
+        self.brand_tag.configure(text=t("brand.tagline"))
+        for key, btn in self.nav.items():
+            btn.configure(text=self._nav_text(key))
+        self.btn_free_vram.configure(text=self._side_text("side.free_vram"))
+        self.dark_switch.configure(text=self._side_text("side.dark_mode"))
+        self._refresh_lang()
+        for p in self.pages.values():
+            if hasattr(p, "on_language"):
+                p.on_language()
+        self._tick_status()
+
+    def _set_compact(self, compact: bool):
+        """Menú lateral reducido a iconos cuando la ventana es estrecha."""
+        self._compact = compact
+        self.side.configure(width=SIDEBAR_COMPACT_W if compact else SIDEBAR_W)
+        if compact:
+            self.brand_text.pack_forget()
+        else:
+            self.brand_text.pack(side="left", padx=(10, 0))
+        for key, btn in self.nav.items():
+            btn.configure(text=self._nav_text(key))
+        self.btn_free_vram.configure(text=self._side_text("side.free_vram"))
+        self.dark_switch.configure(text=self._side_text("side.dark_mode"))
+        for b in self.lang_btns.values():
+            b.configure(width=18 if compact else 52, font=font(10 if compact else 12, "bold"))
+
+    def _on_resize(self, event):
+        if event.widget is not self:
+            return
+        if self._resize_job is not None:
+            self.after_cancel(self._resize_job)
+        self._resize_job = self.after(150, self._apply_size)
+
+    def _apply_size(self):
+        self._resize_job = None
+        compact = self.winfo_width() < COMPACT_BELOW
+        if compact != self._compact:
+            self._set_compact(compact)
+
+    def _prebuild(self):
+        """Crea las páginas que faltan, una por turno, mientras la ventana está en reposo: así abrirlas no se nota."""
+        if self._closing:
+            return
+        pending = [k for k in PREBUILD if k in PAGES and k not in self.pages and k not in self._prebuild_failed]
+        if not pending:
+            if self._cover is not None:
+                self._cover.destroy()
+                self._cover = None
+            return
+        if self.manager.current_job is None and self.page(pending[0], quiet=True) is None:
+            self._prebuild_failed.add(pending[0])
+        self.after(10, self._prebuild)
 
     def _build_status(self):
         bar = ctk.CTkFrame(self, fg_color="transparent", height=26)
-        bar.grid(row=1, column=1, sticky="ew", padx=(18, 22), pady=(0, 8))
+        bar.grid(row=1, column=1, sticky="ew", padx=(24, 24), pady=(0, 8))
         bar.grid_columnconfigure(0, weight=1)
         self.status_lbl = ctk.CTkLabel(bar, text="", anchor="w", font=font(11), text_color=MUTED)
         self.status_lbl.grid(row=0, column=0, sticky="ew")
@@ -141,7 +267,7 @@ class StudioApp(_Base):
         if not missing:
             return
         text = "\n\n".join(f"• {s.title}: {s.detail}\n   {s.fix}" for s in missing)
-        if messagebox.askyesno("Faltan cosas para empezar", f"{text}\n\n¿Quieres abrir el gestor de modelos para descargarlos ahora?"):
+        if messagebox.askyesno(t("app.first_run_title"), f"{text}\n\n{t('app.first_run_ask')}"):
             from .model_manager import open_manager
             open_manager(self, self.cfg)
         self.show("settings")
@@ -165,39 +291,41 @@ class StudioApp(_Base):
 
     @staticmethod
     def _tell_busy(other: str) -> None:
-        messagebox.showinfo("La GPU está ocupada", f"Ahora mismo está en curso: «{other}».\n\nCon 8 GB de VRAM solo cabe un trabajo "
-                            "pesado a la vez (se descargarían los modelos el uno al otro). Espera a que termine o cancélalo.")
+        messagebox.showinfo(t("app.busy_title"), t("app.busy_body", other=other))
 
     # --- FUNCIÓN PARA LIBERAR LA VRAM ---
     def _free_vram(self):
         if self.job_busy():
             return
-        self.status_lbl.configure(text="Liberando VRAM...")
+        self.status_lbl.configure(text=t("status.freeing"))
+
         def work():
             try:
                 self.manager.free_all()
             finally:
-                self.after(0, lambda: self.status_lbl.configure(text="VRAM liberada correctamente."))
+                self.after(0, lambda: self.status_lbl.configure(text=t("status.freed")))
                 self.after(3000, self._tick_status)
         threading.Thread(target=work, daemon=True).start()
     # ------------------------------------
 
     def _tick_status(self):
+        if self._tick_id is not None:
+            self.after_cancel(self._tick_id)         # una sola cadena de actualización, aunque se llame a mano
         free = ""
         try:
             info = hardware_detector._nvml()
             if info is not None:
-                free = f"VRAM libre {info.vram_free_gb:.1f} de {info.vram_total_gb:.1f} GB"
+                free = t("status.vram", free=f"{info.vram_free_gb:.1f}", total=f"{info.vram_total_gb:.1f}")
         except Exception as exc:
             log.debug("No se pudo leer la VRAM: %s", exc)
-        mem = f"En memoria: {self._state_text}" if self._state_text != "libre" else "Sin modelo cargado"
-        job = f"Trabajando: {self.manager.current_job}" if self.manager.current_job else ""
+        mem = t("status.in_memory", state=self._state_text) if self._state_text != "libre" else t("status.no_model")
+        job = t("status.working", job=self.manager.current_job) if self.manager.current_job else ""
         self.status_lbl.configure(text="  ·  ".join(x for x in (job, mem, free) if x))
-        self.after(2500, self._tick_status)
+        self._tick_id = self.after(2500, self._tick_status)
 
     # --------------------------------------------------------------- páginas
-    def page(self, key: str):
-        """La página `key`, creándola si hace falta."""
+    def page(self, key: str, quiet: bool = False):
+        """La página `key`, creándola si hace falta (quiet: sin diálogos de error, para la precarga)."""
         if key not in self.pages:
             _, mod, cls = PAGES[key]
             try:
@@ -205,21 +333,32 @@ class StudioApp(_Base):
                 self.pages[key] = klass(self.content, self)
             except Exception as exc:
                 log.exception("No se pudo abrir la página %s", key)
-                messagebox.showerror("No se pudo abrir", f"{PAGES[key][0]}\n\n{type(exc).__name__}: {exc}")
+                if not quiet:
+                    messagebox.showerror(t("app.open_failed"), f"{t('nav.' + key)}\n\n{type(exc).__name__}: {exc}")
                 return None
         return self.pages[key]
 
     def show(self, key: str):
+        loading = None
+        if key not in self.pages:
+            # primera vez: se marca ya la página en el menú y se muestra «Cargando…» mientras se construye
+            loading = ctk.CTkLabel(self.content, text=t("common.loading"), font=font(14), text_color=MUTED)
+            loading.grid(row=0, column=0)
+            self._highlight(key)
+            self.update_idletasks()
         page = self.page(key)
+        if loading is not None:
+            loading.destroy()
         if page is None:
+            current = self.pages.get(self.active or "")
+            if current is not None and self.active:
+                current.grid(row=0, column=0, sticky="nsew")
+                self._highlight(self.active)
             return
-        for p in self.pages.values():
-            p.grid_forget()
-        page.grid(row=0, column=0, sticky="nsew")
+        page.grid(row=0, column=0, sticky="nsew")      # todas las paginas comparten la celda: la activa se sube, sin redibujar
+        page.tkraise()
         self.active = key
-        for k, b in self.nav.items():
-            b.configure(fg_color=BORDER if k == key else "transparent", text_color=ACCENT if k == key else TEXT,
-                        font=font(14, "bold" if k == key else "normal"))
+        self._highlight(key)
         if hasattr(page, "on_show"):
             page.on_show()
 
@@ -256,6 +395,9 @@ class StudioApp(_Base):
 
     def _on_drop(self, event):
         paths = [str(p) for p in self.tk.splitlist(event.data)]
+        if self.active == "audio" and paths and hasattr(self.pages["audio"], "set_file"):
+            self.pages["audio"].set_file(paths[0])
+            return
         images = [p for p in paths if p.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".bmp"))]
         if images and self.active == "edit":
             self.pages["edit"].open_path(images[0])
@@ -264,9 +406,10 @@ class StudioApp(_Base):
             self.pages["pdf"].add_paths(paths)
 
     def _on_close(self):
-        busy = [PAGES[k][0] for k, p in self.pages.items() if hasattr(p, "busy") and p.busy()]
-        if busy and not messagebox.askyesno("Salir", f"Hay trabajo en curso ({', '.join(busy)}). ¿Cancelar y salir?"):
+        busy = [t(f"nav.{k}") for k, p in self.pages.items() if hasattr(p, "busy") and p.busy()]
+        if busy and not messagebox.askyesno(t("app.quit_title"), t("app.quit_busy", jobs=", ".join(busy))):
             return
+        self._closing = True
         for p in self.pages.values():
             if hasattr(p, "shutdown"):
                 p.shutdown()
