@@ -13,11 +13,14 @@ import customtkinter as ctk
 from ..chat.engine import CHAT_MODELS, ChatEngine, Params
 from ..chat.store import load_prefs, update_prefs
 from ..core.errors import Cancelled
+from ..core.i18n import t
 from ..rag import ask
 from ..rag.index import EMBED_MODEL, DocIndex
+from . import icons
 from .htmlview import MdView
 from .model_picker import ModelPicker
-from .theme import ACCENT, BORDER, MUTED, OK, SURFACE, TEXT, WARN, font, ghost_button, label, primary_button
+from .theme import ACCENT, BORDER, HOVER, MUTED, OK, SUNKEN, TEXT, WARN, font, label
+from .widgets import Card, PageHeader, button, section_label
 
 log = logging.getLogger(__name__)
 
@@ -36,13 +39,23 @@ class DocsPage(ctk.CTkFrame):
         self.working = False
         self.mode: str | None = None            # "index" | "ask" mientras hay trabajo en curso
         self.selected: dict[int, ctk.BooleanVar] = {}      # documentos marcados para preguntar (por id)
-        self.grid_columnconfigure(1, weight=1)
-        self.grid_rowconfigure(0, weight=1)
-        self._build_left()
-        self._build_main()
+        self._emb: bool | None = None
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=1)
+        self.header = PageHeader(self)
+        self.header.grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        body = ctk.CTkFrame(self, fg_color="transparent")
+        body.grid(row=1, column=0, sticky="nsew")
+        body.grid_columnconfigure(0, weight=0, minsize=310)
+        body.grid_columnconfigure(1, weight=1)
+        body.grid_rowconfigure(0, weight=1)
+        self._build_left(body)
+        self._build_main(body)
+        self._apply_texts()
         self._refresh()
         self.after(120, self._poll)
 
+    # ------------------------------------------------------------------ protocolo de página
     def busy(self) -> bool:
         return self.working
 
@@ -57,61 +70,11 @@ class DocsPage(ctk.CTkFrame):
     def on_show(self):
         self._refresh()
 
-    # ------------------------------------------------------------------ UI
-    def _build_left(self):
-        left = ctk.CTkFrame(self, fg_color="transparent", width=290)
-        left.grid(row=0, column=0, sticky="nsw", padx=(0, 16))
-        left.grid_propagate(False)
-        left.grid_rowconfigure(3, weight=1)
-        label(left, "Documentos indexados", 13, "bold").grid(row=0, column=0, sticky="w", pady=(0, 6))
-        row = ctk.CTkFrame(left, fg_color="transparent")
-        row.grid(row=1, column=0, sticky="ew")
-        primary_button(row, "Indexar PDFs…", self._add_files, width=130, height=34).pack(side="left")
-        ghost_button(row, "Carpeta…", self._add_folder, width=90, height=34).pack(side="left", padx=6)
-        info = ctk.CTkFrame(left, fg_color="transparent")
-        info.grid(row=2, column=0, sticky="ew", pady=(8, 4))
-        self.emb_lbl = label(info, "", 11, muted=True, wraplength=270, justify="left")
-        self.emb_lbl.pack(anchor="w")
-        self.scope_lbl = label(info, "", 11, muted=True, wraplength=270, justify="left")
-        self.scope_lbl.pack(anchor="w")
-        self.listbox = ctk.CTkScrollableFrame(left, fg_color="transparent", scrollbar_button_color=BORDER, width=262)
-        self.listbox.grid(row=3, column=0, sticky="nsew")
-        self.prog = ctk.CTkProgressBar(left, height=5, progress_color=ACCENT, fg_color=BORDER)
-        self.prog.set(0)
-        self.prog.grid(row=4, column=0, sticky="ew", pady=(8, 0))
-        self.status = label(left, "", 11, muted=True, wraplength=270, justify="left")
-        self.status.grid(row=5, column=0, sticky="w", pady=(4, 0))
-
-    def _build_main(self):
-        main = ctk.CTkFrame(self, fg_color="transparent")
-        main.grid(row=0, column=1, sticky="nsew")
-        main.grid_columnconfigure(0, weight=1)
-        main.grid_rowconfigure(1, weight=1)
-        self.view = MdView(main, self.app, "Indexa uno o varios PDFs y pregúntales lo que quieras.\n\n"
-                                           "Cada respuesta cita la página y se comprueba que sus cifras existan en el texto.")
-        self.view.grid(row=1, column=0, sticky="nsew")
-        top = ctk.CTkFrame(main, fg_color="transparent")
-        top.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        top.grid_columnconfigure(0, weight=1)
-        self.question = ctk.CTkTextbox(top, height=64, wrap="word", fg_color=SURFACE, text_color=TEXT, border_width=1,
-                                       border_color=BORDER, corner_radius=10, font=font(14))
-        self.question.grid(row=0, column=0, sticky="ew")
-        self.question.bind("<Return>", self._on_enter)
-        side = ctk.CTkFrame(top, fg_color="transparent")
-        side.grid(row=0, column=1, padx=(10, 0), sticky="ns")
-        self.picker = ModelPicker(side, [m for m in CHAT_MODELS if "vl" not in m], load_prefs()["docs_model"],
-                                  lambda m: update_prefs({"docs_model": m}), width=300, wrap=300)
-        self.picker.pack(pady=(0, 6), anchor="e")
-        self.model_var = self.picker.var
-        self.ask_btn = primary_button(side, "Preguntar", self._ask, width=300, height=34)
-        self.ask_btn.pack(anchor="e")
-
-    def _on_enter(self, event):
-        if event.state & 0x1:
-            return None
-        if not self.working:        # una tecla nunca cancela: solo el botón «Detener»
-            self._ask()
-        return "break"
+    def on_language(self):
+        self._apply_texts()
+        self._refresh()
+        self.picker.relabel()
+        self.view.on_language()
 
     def shortcut(self, name: str):
         if name == "run":
@@ -120,26 +83,98 @@ class DocsPage(ctk.CTkFrame):
         elif name == "open":
             self._add_files()
 
-    # ------------------------------------------------------------- indexar
+    def _apply_texts(self):
+        self.header.set_texts(t("docs.title"), t("docs.subtitle"))
+        self.lbl_indexed.configure(text=t("docs.indexed").upper())
+        self.index_btn.configure(text=t("docs.index_btn"))
+        self.folder_btn.configure(text=t("docs.folder_btn"))
+        self.ask_btn.configure(text=t("docs.stop") if self.mode == "ask" else t("docs.ask"))
+        if self._emb is not None:
+            self._show_embeddings(self._emb)
+
+    # ------------------------------------------------------------------ construcción
+    def _build_left(self, body):
+        left = Card(body, width=310)
+        left.grid(row=0, column=0, sticky="nsw", padx=(0, 16))
+        left.grid_propagate(False)
+        left.grid_columnconfigure(0, weight=1)
+        left.grid_rowconfigure(3, weight=1)
+        self.lbl_indexed = section_label(left)
+        self.lbl_indexed.grid(row=0, column=0, sticky="w", padx=16, pady=(16, 8))
+        row = ctk.CTkFrame(left, fg_color="transparent")
+        row.grid(row=1, column=0, sticky="ew", padx=16)
+        row.grid_columnconfigure((0, 1), weight=1)
+        self.index_btn = button(row, "", self._add_files, kind="primary", icon="pdf")
+        self.index_btn.grid(row=0, column=0, sticky="ew", padx=(0, 4))
+        self.folder_btn = button(row, "", self._add_folder, kind="soft", icon="folder")
+        self.folder_btn.grid(row=0, column=1, sticky="ew", padx=(4, 0))
+        info = ctk.CTkFrame(left, fg_color="transparent")
+        info.grid(row=2, column=0, sticky="ew", padx=16, pady=(8, 4))
+        self.emb_lbl = label(info, "", 11, muted=True, wraplength=262, justify="left")
+        self.emb_lbl.pack(anchor="w")
+        self.scope_lbl = label(info, "", 11, muted=True, wraplength=262, justify="left")
+        self.scope_lbl.pack(anchor="w")
+        self.listbox = ctk.CTkScrollableFrame(left, fg_color="transparent", scrollbar_button_color=BORDER, width=250)
+        self.listbox.grid(row=3, column=0, sticky="nsew", padx=(10, 6))
+        self.prog = ctk.CTkProgressBar(left, height=5, progress_color=ACCENT, fg_color=BORDER)
+        self.prog.set(0)
+        self.prog.grid(row=4, column=0, sticky="ew", padx=16, pady=(8, 0))
+        self.status = label(left, "", 11, muted=True, wraplength=262, justify="left")
+        self.status.grid(row=5, column=0, sticky="w", padx=16, pady=(4, 14))
+
+    def _build_main(self, body):
+        main = ctk.CTkFrame(body, fg_color="transparent")
+        main.grid(row=0, column=1, sticky="nsew")
+        main.grid_columnconfigure(0, weight=1)
+        main.grid_rowconfigure(1, weight=1)
+        top = ctk.CTkFrame(main, fg_color="transparent")
+        top.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        top.grid_columnconfigure(0, weight=1)
+        self.question = ctk.CTkTextbox(top, height=78, wrap="word", fg_color=("#ffffff", "#161a21"), text_color=TEXT,
+                                       border_width=1, border_color=BORDER, corner_radius=10, font=font(14))
+        self.question.grid(row=0, column=0, rowspan=2, sticky="nsew")
+        self.question.bind("<Return>", self._on_enter)
+        self.picker = ModelPicker(top, [m for m in CHAT_MODELS if "vl" not in m], load_prefs()["docs_model"],
+                                  lambda m: update_prefs({"docs_model": m}), width=250, wrap=250)
+        self.picker.grid(row=0, column=1, padx=(10, 0), sticky="ne")
+        self.model_var = self.picker.var
+        self.ask_btn = button(top, "", self._ask, kind="primary", height=36, width=250)
+        self.ask_btn.grid(row=1, column=1, padx=(10, 0), pady=(6, 0), sticky="se")
+        self.view = MdView(main, self.app, placeholder_key="docs.placeholder")
+        self.view.grid(row=1, column=0, sticky="nsew")
+
+    def _on_enter(self, event):
+        if event.state & 0x1:
+            return None
+        if not self.working:        # una tecla nunca cancela: solo el botón «Detener»
+            self._ask()
+        return "break"
+
+    # ------------------------------------------------------------------ indexar
     def _refresh(self):
         for w in self.listbox.winfo_children():
             w.destroy()
         rows = self.index.docs()
         self.selected = {i: v for i, v in self.selected.items() if i in {r["id"] for r in rows}}
+        if not rows:
+            label(self.listbox, t("docs.empty_list"), 12, muted=True, anchor="w", justify="left", wraplength=230).pack(
+                fill="x", padx=6, pady=6)
         for r in rows:
-            f = ctk.CTkFrame(self.listbox, fg_color=SURFACE, corner_radius=8)
+            f = ctk.CTkFrame(self.listbox, fg_color=SUNKEN, corner_radius=8)
             f.pack(fill="x", pady=2)
-            name = r["name"] if len(r["name"]) < 26 else r["name"][:25] + "…"
+            name = r["name"] if len(r["name"]) < 22 else r["name"][:21] + "…"
             var = self.selected.setdefault(r["id"], ctk.BooleanVar(value=True))
             ctk.CTkCheckBox(f, text=name, variable=var, command=self._update_scope, checkbox_width=18, checkbox_height=18,
                             fg_color=ACCENT, hover_color=ACCENT, border_color=BORDER, text_color=TEXT,
                             font=font(12, "bold")).pack(anchor="w", padx=10, pady=(6, 0))
-            warn = f" · {r['empty_pages']} págs. sin texto" if r["empty_pages"] else ""
-            label(f, f"{r['pages']} págs. · {r['chunks']} fragmentos{warn}", 11, muted=True).pack(anchor="w", padx=36, pady=(0, 6))
-            ctk.CTkButton(f, text="×", width=22, height=22, fg_color="transparent", hover_color=BORDER, text_color=MUTED,
-                          command=lambda i=r["id"]: self._remove(i)).place(relx=1.0, x=-6, y=4, anchor="ne")
+            warn = t("docs.no_text", n=r["empty_pages"]) if r["empty_pages"] else ""
+            label(f, t("docs.pages_chunks", pages=r["pages"], chunks=r["chunks"]) + warn, 11, muted=True).pack(
+                anchor="w", padx=36, pady=(0, 6))
+            ctk.CTkButton(f, text="", image=icons.icon("close", "muted", 12), width=24, height=24, corner_radius=6,
+                          fg_color="transparent", hover_color=HOVER, command=lambda i=r["id"]: self._remove(i)).place(
+                relx=1.0, x=-6, y=4, anchor="ne")
         self._update_scope()
-        self.emb_lbl.configure(text="Comprobando el modelo de búsqueda…", text_color=MUTED)
+        self.emb_lbl.configure(text=t("docs.emb_checking"), text_color=MUTED)
         threading.Thread(target=self._check_embeddings, daemon=True).start()     # Ollama puede tardar: no bloquea la ventana
 
     def _selected_ids(self) -> list[int]:
@@ -147,37 +182,41 @@ class DocsPage(ctk.CTkFrame):
 
     def _update_scope(self):
         total, chosen = len(self.selected), len(self._selected_ids())
-        self.scope_lbl.configure(text="" if not total else
-                                 ("Se pregunta a todos los documentos." if chosen == total else
-                                  f"Se pregunta solo a {chosen} de {total} documentos."))
+        if not total:
+            text = ""
+        elif chosen == total:
+            text = t("docs.scope_all")
+        else:
+            text = t("docs.scope_n", chosen=chosen, total=total)
+        self.scope_lbl.configure(text=text)
 
     def _check_embeddings(self):
         names = self.engine.installed()
         self.q.put(("emb", EMBED_MODEL in names or f"{EMBED_MODEL}:latest" in names))
 
     def _show_embeddings(self, have: bool):
-        self.emb_lbl.configure(text=(f"Búsqueda por sentido: activa ({EMBED_MODEL})." if have else
-                                     f"Solo búsqueda por palabras. Para buscar también por sentido instala «{EMBED_MODEL}» en Ajustes."),
+        self._emb = have
+        self.emb_lbl.configure(text=t("docs.emb_on" if have else "docs.emb_off", model=EMBED_MODEL),
                                text_color=OK if have else WARN)
 
     def _remove(self, doc_id: int):
         if self.working:
             return
-        if messagebox.askyesno("Quitar del índice", "¿Quitar este documento del índice? (el PDF no se borra)"):
+        if messagebox.askyesno(t("docs.remove_title"), t("docs.remove_body")):
             self.index.remove(doc_id)
             self._refresh()
 
     def _add_files(self):
-        paths = filedialog.askopenfilenames(title="PDFs a indexar", filetypes=[("PDF", "*.pdf")])
+        paths = filedialog.askopenfilenames(title=t("docs.pick_title"), filetypes=[("PDF", "*.pdf")])
         if paths:
             self._start_index([Path(p) for p in paths])
 
     def _add_folder(self):
-        d = filedialog.askdirectory(title="Carpeta con PDFs")
+        d = filedialog.askdirectory(title=t("docs.folder_title"))
         if d:
             pdfs = sorted(Path(d).rglob("*.pdf"))[:200]
             if not pdfs:
-                messagebox.showinfo("Sin PDFs", "No hay PDFs en esa carpeta.")
+                messagebox.showinfo(t("docs.no_pdfs_title"), t("docs.no_pdfs_body"))
                 return
             self._start_index(pdfs)
 
@@ -187,7 +226,7 @@ class DocsPage(ctk.CTkFrame):
         self.working = True
         self.mode = "index"
         self.cancel.clear()
-        self.status.configure(text="Indexando…")
+        self.status.configure(text=t("docs.indexing"))
         threading.Thread(target=self._index_worker, args=(paths,), daemon=True).start()
 
     def _index_worker(self, paths: list[Path]):
@@ -214,28 +253,28 @@ class DocsPage(ctk.CTkFrame):
                     raise
                 except Exception as exc:
                     failed += 1
-                    self.q.put(("log", f"✖ {p.name}: {exc}"))
-            self.q.put(("index_done", f"Listo: {done} indexado(s), {skipped} ya estaban, {failed} con error."))
+                    self.q.put(("log", f"{p.name}: {exc}"))
+            self.q.put(("index_done", t("docs.index_summary", done=done, skipped=skipped, failed=failed)))
         except Cancelled:
-            self.q.put(("index_done", "Cancelado."))
+            self.q.put(("index_done", t("study.cancelled")))
 
-    # ------------------------------------------------------------ preguntar
+    # ------------------------------------------------------------------ preguntar
     def _ask(self):
         if self.working:
             if self.mode == "ask":
                 self.cancel.set()
             else:
-                self.status.configure(text="Espera a que termine el indexado para preguntar.")
+                self.status.configure(text=t("docs.wait_index"))
             return
         q = self.question.get("1.0", "end").strip()
         if not q:
             return
         if not self.index.docs():
-            messagebox.showinfo("Sin documentos", "Primero indexa algún PDF.")
+            messagebox.showinfo(t("docs.no_docs_title"), t("docs.no_docs_body"))
             return
         ids = self._selected_ids()
         if not ids:
-            messagebox.showinfo("Ningún documento marcado", "Marca al menos un documento de la lista para preguntarle.")
+            messagebox.showinfo(t("docs.none_marked_title"), t("docs.none_marked_body"))
             return
         scope = None if len(ids) == len(self.selected) else ids          # None = todos
         if not self.app.begin_job("Preguntar a documentos"):
@@ -243,8 +282,8 @@ class DocsPage(ctk.CTkFrame):
         self.working = True
         self.mode = "ask"
         self.cancel.clear()
-        self.ask_btn.configure(text="Detener")
-        self.status.configure(text="Buscando en tus documentos…")
+        self.ask_btn.configure(text=t("docs.stop"))
+        self.status.configure(text=t("docs.searching"))
         self.prog.configure(mode="indeterminate")
         self.prog.start()
         threading.Thread(target=self._ask_worker, args=(q, self.model_var.get(), scope), daemon=True).start()
@@ -260,9 +299,9 @@ class DocsPage(ctk.CTkFrame):
             self.app.manager.use_llm(model)
             hits = self.index.search(question, k=6, doc_ids=doc_ids)
             if not hits:
-                self.q.put(("answer", f"{ask.NOT_FOUND}\n\n_No hay fragmentos que se parezcan a la pregunta._"))
+                self.q.put(("answer", f"{ask.NOT_FOUND}\n\n{t('docs.no_hits')}"))
                 return
-            self.q.put(("status", f"Pensando con {model} sobre {len(hits)} fragmentos…"))
+            self.q.put(("status", t("docs.thinking", model=model, n=len(hits))))
             reply = self.engine.stream(model, ask.build_messages(question, hits), Params(0.2, 0.9, 700, 8192), self.cancel)
             checked = ask.check_answer(reply.text, hits)
             src = ask.sources_markdown(hits, checked.cited)
@@ -270,12 +309,12 @@ class DocsPage(ctk.CTkFrame):
                                if i in checked.cited)
             self.q.put(("answer", f"{checked.text}\n\n{src}\n\n{quotes}"))
         except Cancelled:
-            self.q.put(("answer", "_Cancelado._"))
+            self.q.put(("answer", t("docs.cancelled")))
         except Exception as exc:
             log.exception("Pregunta a documentos")
-            self.q.put(("answer", f"**Error:** {type(exc).__name__}: {exc}\n\n¿Está Ollama en marcha?"))
+            self.q.put(("answer", t("docs.error", error=f"{type(exc).__name__}: {exc}")))
 
-    # ----------------------------------------------------------------- cola
+    # ------------------------------------------------------------------ cola
     def _poll(self):
         try:
             for _ in range(40):
@@ -303,7 +342,7 @@ class DocsPage(ctk.CTkFrame):
                     self.prog.stop()
                     self.prog.configure(mode="determinate")
                     self.prog.set(0)
-                    self.ask_btn.configure(text="Preguntar")
+                    self.ask_btn.configure(text=t("docs.ask"))
                     self.status.configure(text="")
                     self.view.show(msg[1])
         except queue.Empty:
